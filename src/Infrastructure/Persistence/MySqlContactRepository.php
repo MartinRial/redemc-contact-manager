@@ -10,6 +10,8 @@ use DateTimeImmutable;
 use DateTimeZone;
 use PDO;
 use RuntimeException;
+use App\Domain\DuplicateContactException;
+use PDOException;
 
 final class MySqlContactRepository implements ContactRepositoryInterface
 {
@@ -28,11 +30,21 @@ final class MySqlContactRepository implements ContactRepositoryInterface
 
         $statement = $this->pdo->prepare($sql);
 
-        $statement->execute([
-            'name' => $name,
-            'email' => $email,
-            'phone' => $phone,
-        ]);
+      try {
+    $statement->execute([
+        'name' => $name,
+        'email' => $email,
+        'phone' => $phone,
+    ]);
+} catch (PDOException $exception) {
+    if ((int) ($exception->errorInfo[1] ?? 0) === 1062) {
+        throw new DuplicateContactException(
+            previous: $exception
+        );
+    }
+
+    throw $exception;
+}
 
         $id = (int) $this->pdo->lastInsertId();
 
