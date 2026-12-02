@@ -51,26 +51,34 @@ try {
         new ListContacts($repository)
     );
 
-    if ($method === 'GET') {
-        $rawPage = $_GET['page'] ?? '1';
+   if ($method === 'GET') {
+    $rawPage = $_GET['page'] ?? '1';
 
-        $page = is_string($rawPage)
-            ? filter_var($rawPage, FILTER_VALIDATE_INT, [
-                'options' => ['min_range' => 1],
-            ])
-            : false;
+    $page = is_string($rawPage)
+        ? filter_var($rawPage, FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1],
+        ])
+        : false;
 
-        if ($page === false) {
-            throw new ValidationException([
-                'page' => 'La página debe ser un entero positivo.',
-            ]);
-        }
-
-        respond([
-            'success' => true,
-            'data' => $controller->index($page),
+    if ($page === false) {
+        throw new ValidationException([
+            'page' => 'La página debe ser un entero positivo.',
         ]);
     }
+
+    $search = $_GET['search'] ?? '';
+
+    if (!is_string($search)) {
+        throw new ValidationException([
+            'search' => 'El criterio de búsqueda debe ser texto.',
+        ]);
+    }
+
+    respond([
+        'success' => true,
+        'data' => $controller->index($page, $search),
+    ]);
+}
 
     $contentType = strtolower(trim(explode(
         ';',

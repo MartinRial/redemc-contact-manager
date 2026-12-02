@@ -146,9 +146,24 @@
 
                         </div>
 
-                        <div id="list-message"
-                             role="status"
-                             aria-live="polite"></div>
+                    <div class="mb-3">
+
+    <label for="contact-search" class="form-label">
+        Buscar contactos
+    </label>
+
+    <input type="search"
+           id="contact-search"
+           class="form-control"
+           placeholder="Buscar por nombre o correo..."
+           maxlength="150"
+           autocomplete="off">
+
+</div>
+
+<div id="list-message"
+     role="status"
+     aria-live="polite"></div>
 
                         <div id="contacts-list">
                             <p class="text-secondary">

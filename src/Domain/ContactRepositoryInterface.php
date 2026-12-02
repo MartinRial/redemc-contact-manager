@@ -19,7 +19,11 @@ interface ContactRepositoryInterface
     /**
      * @return list<Contact>
      */
-    public function findAll(int $limit, int $offset): array;
+    public function findAll(
+        int $limit,
+        int $offset,
+        string $search = ''
+    ): array;
 
-    public function count(): int;
+    public function count(string $search = ''): int;
 }

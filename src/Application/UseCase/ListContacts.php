@@ -10,21 +10,33 @@ use App\Domain\ContactRepositoryInterface;
 final class ListContacts
 {
     private const PAGE_SIZE = 8;
+    private const MAX_SEARCH_LENGTH = 150;
 
     public function __construct(
         private readonly ContactRepositoryInterface $repository
     ) {
     }
 
-    public function execute(int $page = 1): array
-    {
+    public function execute(
+        int $page = 1,
+        string $search = ''
+    ): array {
         if ($page < 1) {
             throw new ValidationException([
-                'page' => 'La página debe ser mayor o igual a 1.'
+                'page' => 'La página debe ser mayor o igual a 1.',
             ]);
         }
 
-        $total = $this->repository->count();
+        $search = trim($search);
+
+        if (preg_match('/\A.{0,150}\z/u', $search) !== 1) {
+            throw new ValidationException([
+                'search' => 'La búsqueda debe contener un máximo de '
+                    . self::MAX_SEARCH_LENGTH . ' caracteres válidos.',
+            ]);
+        }
+
+        $total = $this->repository->count($search);
 
         $totalPages = max(
             1,
@@ -37,7 +49,8 @@ final class ListContacts
 
         $contacts = $this->repository->findAll(
             self::PAGE_SIZE,
-            $offset
+            $offset,
+            $search
         );
 
         return [

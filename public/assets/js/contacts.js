@@ -8,13 +8,21 @@ $(function () {
     let totalPages = 1;
     let isLoading = false;
     let isSaving = false;
+    let currentSearch = '';
+    let searchTimer = null;
+    let activeRequest = null;
+
+    const SEARCH_DELAY = 350;
 
     // Cargar contactos desde la API
 
     function loadContacts(page = 1) {
 
-        if (isLoading) {
-            return;
+        const previousRequest = activeRequest;
+        activeRequest = null;
+
+        if (previousRequest) {
+            previousRequest.abort();
         }
 
         isLoading = true;
@@ -23,14 +31,24 @@ $(function () {
 
         updatePaginationButtons();
 
-        $.ajax({
+        const request = $.ajax({
             url: API_URL,
             method: 'GET',
             dataType: 'json',
-            data: { page: page },
+            data: {
+                page: page,
+                search: currentSearch
+            },
             cache: false
-        })
-        .done(function (response) {
+        });
+
+        activeRequest = request;
+
+        request.done(function (response) {
+
+            if (activeRequest !== request) {
+                return;
+            }
 
             const data = response.data;
 
@@ -43,21 +61,31 @@ $(function () {
             $('#list-message').empty();
 
         })
-        .fail(function () {
+            .fail(function (xhr, status) {
 
-            $('#list-message').empty().append(
-                $('<div>')
-                    .addClass('alert alert-danger')
-                    .text('No se pudieron cargar los contactos.')
-            );
+                if (status === 'abort' || activeRequest !== request) {
+                    return;
+                }
 
-        })
-        .always(function () {
+                $('#list-message').empty().append(
+                    $('<div>')
+                        .addClass('alert alert-danger')
+                        .text('No se pudieron cargar los contactos.')
+                );
 
-            isLoading = false;
-            updatePaginationButtons();
+            })
+            .always(function () {
 
-        });
+                if (activeRequest !== request) {
+                    return;
+                }
+
+                activeRequest = null;
+                isLoading = false;
+
+                updatePaginationButtons();
+
+            });
     }
 
     // Renderizar el listado de contactos
@@ -73,8 +101,11 @@ $(function () {
             $list.append(
                 $('<div>')
                     .addClass('empty-state')
-                    .text('Todavía no hay contactos registrados.')
-            );
+                    .text(
+                        currentSearch !== ''
+                            ? 'No se encontraron contactos para esta búsqueda.'
+                            : 'Todavía no hay contactos registrados.'
+                    ));
 
             return;
         }
@@ -200,40 +231,45 @@ $(function () {
             dataType: 'json',
             data: JSON.stringify(contact)
         })
-        .done(function (response) {
+            .done(function (response) {
 
-            $('#contact-form')[0].reset();
+                $('#contact-form')[0].reset();
 
-            showFormMessage(response.message, 'success');
+                showFormMessage(response.message, 'success');
+                clearTimeout(searchTimer);
 
-            loadContacts(1);
+                currentSearch = '';
 
-        })
-        .fail(function (xhr) {
+                $('#contact-search').val('');
 
-            const response = xhr.responseJSON;
+                loadContacts(1);
 
-            if (response && response.errors) {
-                showFieldErrors(response.errors);
-            }
+            })
+            .fail(function (xhr) {
 
-            showFormMessage(
-                response?.message ?? 'No se pudo registrar el contacto.',
-                'danger'
-            );
+                const response = xhr.responseJSON;
 
-        })
-        .always(function () {
+                if (response && response.errors) {
+                    showFieldErrors(response.errors);
+                }
 
-            isSaving = false;
+                showFormMessage(
+                    response?.message ?? 'No se pudo registrar el contacto.',
+                    'danger'
+                );
 
-            $('#submit-button').text('Registrar contacto');
+            })
+            .always(function () {
 
-            $('#contact-form .form-control').prop('readonly', false);
+                isSaving = false;
 
-            updatePaginationButtons();
+                $('#submit-button').text('Registrar contacto');
 
-        });
+                $('#contact-form .form-control').prop('readonly', false);
+
+                updatePaginationButtons();
+
+            });
     }
 
     // Limpiar errores anteriores
@@ -449,6 +485,31 @@ $(function () {
         }
 
         createContact();
+
+    });
+    $('#contact-search').on('input', function () {
+
+        clearTimeout(searchTimer);
+
+        currentSearch = $(this).val().trim();
+
+        const previousRequest = activeRequest;
+        activeRequest = null;
+
+        if (previousRequest) {
+            previousRequest.abort();
+        }
+
+        isLoading = true;
+        updatePaginationButtons();
+
+        $('#list-message').text('Buscando contactos...');
+
+        searchTimer = setTimeout(function () {
+
+            loadContacts(1);
+
+        }, SEARCH_DELAY);
 
     });
 

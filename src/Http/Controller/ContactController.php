@@ -27,18 +27,20 @@ final class ContactController
         return $this->serializeContact($contact);
     }
 
-    public function index(int $page = 1): array
-    {
-        $result = $this->listContacts->execute($page);
+   public function index(
+    int $page = 1,
+    string $search = ''
+): array {
+    $result = $this->listContacts->execute($page, $search);
 
-        $result['contacts'] = array_map(
-            fn (Contact $contact): array =>
-                $this->serializeContact($contact),
-            $result['contacts']
-        );
+    $result['contacts'] = array_map(
+        fn (Contact $contact): array =>
+            $this->serializeContact($contact),
+        $result['contacts']
+    );
 
-        return $result;
-    }
+    return $result;
+}
 
     private function serializeContact(Contact $contact): array
     {

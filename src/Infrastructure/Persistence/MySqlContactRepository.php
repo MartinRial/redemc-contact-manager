@@ -6,12 +6,13 @@ namespace App\Infrastructure\Persistence;
 
 use App\Domain\Contact;
 use App\Domain\ContactRepositoryInterface;
+use App\Domain\DuplicateContactException;
 use DateTimeImmutable;
 use DateTimeZone;
 use PDO;
-use RuntimeException;
-use App\Domain\DuplicateContactException;
 use PDOException;
+use PDOStatement;
+use RuntimeException;
 
 final class MySqlContactRepository implements ContactRepositoryInterface
 {
@@ -30,21 +31,21 @@ final class MySqlContactRepository implements ContactRepositoryInterface
 
         $statement = $this->pdo->prepare($sql);
 
-      try {
-    $statement->execute([
-        'name' => $name,
-        'email' => $email,
-        'phone' => $phone,
-    ]);
-} catch (PDOException $exception) {
-    if ((int) ($exception->errorInfo[1] ?? 0) === 1062) {
-        throw new DuplicateContactException(
-            previous: $exception
-        );
-    }
+        try {
+            $statement->execute([
+                'name' => $name,
+                'email' => $email,
+                'phone' => $phone,
+            ]);
+        } catch (PDOException $exception) {
+            if ((int) ($exception->errorInfo[1] ?? 0) === 1062) {
+                throw new DuplicateContactException(
+                    previous: $exception
+                );
+            }
 
-    throw $exception;
-}
+            throw $exception;
+        }
 
         $id = (int) $this->pdo->lastInsertId();
 
@@ -78,14 +79,29 @@ final class MySqlContactRepository implements ContactRepositoryInterface
     /**
      * @return list<Contact>
      */
-    public function findAll(int $limit, int $offset): array
-    {
+    public function findAll(
+        int $limit,
+        int $offset,
+        string $search = ''
+    ): array {
         $sql = 'SELECT id, name, email, phone, created_at
-                FROM contacts
-                ORDER BY created_at DESC, id DESC
-                LIMIT :limit OFFSET :offset';
+                FROM contacts';
+
+        if ($search !== '') {
+            $sql .= " WHERE (
+                name LIKE :search_name ESCAPE '!'
+                OR email LIKE :search_email ESCAPE '!'
+            )";
+        }
+
+        $sql .= ' ORDER BY created_at DESC, id DESC
+                  LIMIT :limit OFFSET :offset';
 
         $statement = $this->pdo->prepare($sql);
+
+        if ($search !== '') {
+            $this->bindSearch($statement, $search);
+        }
 
         $statement->bindValue(':limit', $limit, PDO::PARAM_INT);
         $statement->bindValue(':offset', $offset, PDO::PARAM_INT);
@@ -101,11 +117,51 @@ final class MySqlContactRepository implements ContactRepositoryInterface
         return $contacts;
     }
 
-    public function count(): int
+    public function count(string $search = ''): int
     {
-        return (int) $this->pdo
-            ->query('SELECT COUNT(*) FROM contacts')
-            ->fetchColumn();
+        $sql = 'SELECT COUNT(*) FROM contacts';
+
+        if ($search !== '') {
+            $sql .= " WHERE (
+                name LIKE :search_name ESCAPE '!'
+                OR email LIKE :search_email ESCAPE '!'
+            )";
+        }
+
+        $statement = $this->pdo->prepare($sql);
+
+        if ($search !== '') {
+            $this->bindSearch($statement, $search);
+        }
+
+        $statement->execute();
+
+        return (int) $statement->fetchColumn();
+    }
+
+    private function bindSearch(
+        PDOStatement $statement,
+        string $search
+    ): void {
+        $escaped = strtr($search, [
+            '!' => '!!',
+            '%' => '!%',
+            '_' => '!_',
+        ]);
+
+        $pattern = '%' . $escaped . '%';
+
+        $statement->bindValue(
+            ':search_name',
+            $pattern,
+            PDO::PARAM_STR
+        );
+
+        $statement->bindValue(
+            ':search_email',
+            $pattern,
+            PDO::PARAM_STR
+        );
     }
 
     private function findById(int $id): Contact
