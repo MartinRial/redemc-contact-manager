@@ -1,0 +1,135 @@
+:root {
+    --primary-color: #163b65;
+    --primary-hover: #102b4a;
+    --background-color: #f4f6f9;
+    --text-color: #243247;
+    --border-color: #e2e8f0;
+}
+
+body {
+    background-color: var(--background-color) !important;
+    color: var(--text-color);
+    font-family: system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+}
+
+.navbar {
+    background-color: var(--primary-color) !important;
+    min-height: 72px;
+}
+
+.navbar-brand {
+    font-size: 1.15rem;
+    font-weight: 600;
+}
+
+h1, h2 {
+    font-weight: 650;
+    letter-spacing: -0.025em;
+}
+
+.card {
+    border-radius: 14px;
+}
+
+.form-label {
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.form-control {
+    min-height: 44px;
+    border-color: var(--border-color);
+    border-radius: 8px;
+    font-size: 0.95rem;
+}
+
+.form-control:focus {
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 3px rgba(22, 59, 101, 0.12);
+}
+
+.btn {
+    border-radius: 8px;
+    font-weight: 500;
+    transition: background-color 0.2s ease;
+}
+
+.btn-primary {
+    background-color: var(--primary-color);
+    border-color: var(--primary-color);
+    min-height: 44px;
+}
+
+.btn-primary:hover,
+.btn-primary:focus-visible {
+    background-color: var(--primary-hover);
+    border-color: var(--primary-hover);
+}
+
+.btn-primary:disabled {
+    background-color: var(--primary-color);
+    border-color: var(--primary-color);
+    opacity: 0.65;
+}
+
+.contact-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 0;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.contact-item:last-child {
+    border-bottom: none;
+}
+
+.contact-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background-color: #e8eff8;
+    color: var(--primary-color);
+    font-weight: 600;
+}
+
+.contact-details {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.contact-name {
+    font-weight: 600;
+    margin-bottom: 4px;
+}
+
+.contact-date {
+    font-size: 0.8rem;
+    color: #64748b;
+}
+
+.empty-state {
+    padding: 48px 16px;
+    text-align: center;
+    color: #64748b;
+}
+
+@media (max-width: 576px) {
+    main.container {
+        padding-top: 24px !important;
+    }
+
+    .card-body {
+        padding: 18px !important;
+    }
+
+    .contact-item {
+        flex-wrap: wrap;
+    }
+}
