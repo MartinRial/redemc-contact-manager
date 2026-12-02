@@ -1,0 +1,53 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controller;
+
+use App\Application\UseCase\CreateContact;
+use App\Application\UseCase\ListContacts;
+use App\Domain\Contact;
+
+final class ContactController
+{
+    public function __construct(
+        private readonly CreateContact $createContact,
+        private readonly ListContacts $listContacts
+    ) {
+    }
+
+    public function create(array $data): array
+    {
+        $contact = $this->createContact->execute(
+            $data['name'] ?? null,
+            $data['email'] ?? null,
+            $data['phone'] ?? null
+        );
+
+        return $this->serializeContact($contact);
+    }
+
+    public function index(int $page = 1): array
+    {
+        $result = $this->listContacts->execute($page);
+
+        $result['contacts'] = array_map(
+            fn (Contact $contact): array =>
+                $this->serializeContact($contact),
+            $result['contacts']
+        );
+
+        return $result;
+    }
+
+    private function serializeContact(Contact $contact): array
+    {
+        return [
+            'id' => $contact->id,
+            'name' => $contact->name,
+            'email' => $contact->email,
+            'phone' => $contact->phone,
+            'createdAt' => $contact->createdAt->format(DATE_ATOM),
+        ];
+    }
+}
