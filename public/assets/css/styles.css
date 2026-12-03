@@ -1,84 +1,429 @@
 :root {
     --primary-color: #163b65;
     --primary-hover: #102b4a;
+    --primary-light: #eaf1f9;
+
     --background-color: #f4f6f9;
+    --surface-color: #ffffff;
+
     --text-color: #243247;
-    --border-color: #e2e8f0;
+    --muted-color: #64748b;
+
+    --border-color: #dbe2ea;
+    --danger-color: #dc3545;
+
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+
+    --panel-shadow:
+        0 2px 5px rgba(15, 23, 42, 0.025),
+        0 8px 24px rgba(15, 23, 42, 0.035);
 }
+
+/* Estilos generales */
 
 body {
-    background-color: var(--background-color) !important;
+    background-color: var(--background-color);
     color: var(--text-color);
-    font-family: system-ui, -apple-system, sans-serif;
+
+    font-family: system-ui, -apple-system,
+                 BlinkMacSystemFont, "Segoe UI", sans-serif;
+
     min-height: 100vh;
+
+    display: flex;
+    flex-direction: column;
 }
 
-.navbar {
-    background-color: var(--primary-color) !important;
-    min-height: 72px;
-}
-
-.navbar-brand {
-    font-size: 1.15rem;
-    font-weight: 600;
-}
-
-h1, h2 {
+h1,
+h2 {
     font-weight: 650;
     letter-spacing: -0.025em;
 }
 
-.card {
-    border-radius: 14px;
+/* Encabezado */
+
+.navbar {
+    background-color: var(--primary-color);
+    min-height: 68px;
+    padding: 12px 0;
 }
 
-.form-label {
-    font-size: 0.9rem;
-    font-weight: 600;
+.navbar-brand {
+    margin: 0;
+    font-size: 1.05rem;
+    white-space: normal;
 }
+
+.brand-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 40px;
+    height: 40px;
+
+    flex-shrink: 0;
+
+    border-radius: var(--radius-sm);
+
+    background-color: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+
+    font-size: 1.2rem;
+}
+
+.brand-name {
+    color: #ffffff;
+    font-weight: 700;
+}
+
+.brand-separator {
+    color: rgba(255, 255, 255, 0.45);
+    margin: 0 4px;
+}
+
+.brand-description {
+    color: #ffffff;
+    font-weight: 500;
+}
+
+.demo-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+
+    color: #ffffff;
+    background-color: rgba(255, 255, 255, 0.10);
+
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 6px;
+
+    padding: 5px 10px;
+
+    font-size: 0.8rem;
+}
+
+/* Contenido principal */
+
+.main-content {
+    flex: 1;
+    padding-top: 36px;
+    padding-bottom: 40px;
+}
+
+.page-heading {
+    margin-bottom: 28px;
+}
+
+.page-heading h1 {
+    font-size: 1.9rem;
+    margin-bottom: 8px;
+}
+
+.page-heading p {
+    color: var(--muted-color);
+    font-size: 0.95rem;
+    margin-bottom: 0;
+}
+
+/* Paneles */
+
+.panel-card {
+    border: 1px solid #e7ebf0;
+    border-radius: var(--radius-lg);
+
+    background-color: var(--surface-color);
+    box-shadow: var(--panel-shadow);
+}
+
+.panel-heading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    padding-bottom: 18px;
+    margin-bottom: 22px;
+
+    border-bottom: 1px solid var(--border-color);
+}
+
+.panel-heading h2 {
+    font-size: 1.1rem;
+    margin-bottom: 4px;
+}
+
+.panel-heading p {
+    color: var(--muted-color);
+    font-size: 0.8rem;
+    margin: 0;
+}
+
+.section-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 42px;
+    height: 42px;
+
+    flex-shrink: 0;
+
+    border-radius: var(--radius-md);
+
+    background-color: var(--primary-light);
+    color: var(--primary-color);
+
+    font-size: 1.15rem;
+}
+
+.list-heading {
+    justify-content: space-between;
+    flex-wrap: wrap;
+}
+
+/* Labels */
+
+.form-label {
+    font-size: 0.875rem;
+    font-weight: 600;
+    margin-bottom: 7px;
+}
+
+.required-mark {
+    color: #b42318;
+}
+
+.optional-label {
+    color: var(--muted-color);
+    font-size: 0.78rem;
+    font-weight: 400;
+}
+
+/* Campos de formulario */
 
 .form-control {
     min-height: 44px;
+
     border-color: var(--border-color);
-    border-radius: 8px;
-    font-size: 0.95rem;
+    border-radius: var(--radius-sm);
+
+    color: var(--text-color);
+    font-size: 0.9rem;
+
+    transition:
+        border-color 0.15s ease,
+        box-shadow 0.15s ease;
+}
+
+.form-control::placeholder {
+    color: #718096;
+    opacity: 1;
 }
 
 .form-control:focus {
+    color: var(--text-color);
     border-color: var(--primary-color);
-    box-shadow: 0 0 0 3px rgba(22, 59, 101, 0.12);
+    box-shadow: 0 0 0 3px rgba(22, 59, 101, 0.10);
 }
 
+/* Iconos dentro de los inputs */
+
+.input-group-text {
+    justify-content: center;
+
+    min-width: 44px;
+
+    color: var(--muted-color);
+    background-color: #f8fafc;
+
+    border-color: var(--border-color);
+    border-radius: var(--radius-sm);
+
+    font-size: 1rem;
+
+    transition:
+        color 0.15s ease,
+        border-color 0.15s ease,
+        background-color 0.15s ease;
+}
+
+.input-group:focus-within .input-group-text {
+    color: var(--primary-color);
+    background-color: var(--primary-light);
+    border-color: var(--primary-color);
+}
+
+.input-group .form-control:focus {
+    box-shadow: 0 0 0 2px rgba(22, 59, 101, 0.10);
+}
+
+/* Estados de validación */
+
+.form-control.is-invalid {
+    border-color: var(--danger-color);
+}
+
+.form-control.is-invalid:focus {
+    border-color: var(--danger-color);
+    box-shadow: 0 0 0 3px rgba(220, 53, 69, 0.10);
+}
+
+.input-group:has(.form-control.is-invalid)
+.input-group-text {
+    border-color: var(--danger-color);
+    color: var(--danger-color);
+    background-color: #fff5f5;
+}
+
+.invalid-feedback {
+    font-size: 0.8rem;
+    margin-top: 6px;
+}
+
+.form-text {
+    color: var(--muted-color);
+    font-size: 0.78rem;
+    margin-top: 7px;
+}
+
+.form-control[readonly] {
+    background-color: #f1f5f9;
+}
+
+/* Botones */
+
 .btn {
-    border-radius: 8px;
-    font-weight: 500;
-    transition: background-color 0.2s ease;
+    border-radius: var(--radius-sm);
+    font-weight: 550;
+
+    transition:
+        background-color 0.15s ease,
+        border-color 0.15s ease,
+        box-shadow 0.15s ease;
 }
 
 .btn-primary {
-    background-color: var(--primary-color);
-    border-color: var(--primary-color);
-    min-height: 44px;
-}
+    --bs-btn-bg: var(--primary-color);
+    --bs-btn-border-color: var(--primary-color);
 
-.btn-primary:hover,
-.btn-primary:focus-visible {
-    background-color: var(--primary-hover);
-    border-color: var(--primary-hover);
+    --bs-btn-hover-bg: var(--primary-hover);
+    --bs-btn-hover-border-color: var(--primary-hover);
+
+    --bs-btn-active-bg: var(--primary-hover);
+    --bs-btn-active-border-color: var(--primary-hover);
+
+    --bs-btn-disabled-bg: var(--primary-color);
+    --bs-btn-disabled-border-color: var(--primary-color);
+
+    --bs-btn-focus-shadow-rgb: 22, 59, 101;
+
+    min-height: 44px;
+    font-size: 0.9rem;
 }
 
 .btn-primary:disabled {
-    background-color: var(--primary-color);
-    border-color: var(--primary-color);
     opacity: 0.65;
 }
+
+.btn-outline-secondary {
+    --bs-btn-color: #475569;
+    --bs-btn-border-color: var(--border-color);
+
+    --bs-btn-hover-bg: var(--primary-light);
+    --bs-btn-hover-color: var(--primary-color);
+    --bs-btn-hover-border-color: var(--primary-color);
+}
+
+.required-note {
+    margin-top: 14px;
+    margin-bottom: 0;
+
+    font-size: 0.78rem;
+    color: var(--muted-color);
+}
+
+/* Aviso de demostración */
+
+.demo-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+
+    margin-top: 20px;
+    padding: 12px;
+
+    border: 1px solid #e2e8f0;
+    border-radius: var(--radius-sm);
+
+    background-color: #f8fafc;
+    color: #475569;
+
+    font-size: 0.77rem;
+}
+
+.demo-notice i {
+    color: var(--primary-color);
+    font-size: 1rem;
+    flex-shrink: 0;
+}
+
+.demo-notice strong {
+    display: block;
+    margin-bottom: 4px;
+    font-weight: 600;
+}
+
+.demo-notice p {
+    margin: 0;
+    line-height: 1.5;
+}
+
+/* Contador de contactos */
+
+.contact-counter {
+    display: inline-flex;
+    align-items: center;
+
+    padding: 6px 11px;
+
+    background-color: var(--primary-light);
+    color: var(--primary-color);
+
+    border-radius: 20px;
+
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+
+/* Buscador */
+
+.search-group .form-control,
+.search-group .input-group-text {
+    background-color: #f8fafc;
+}
+
+.search-group .form-control:focus {
+    background-color: #ffffff;
+}
+
+/* Listado de contactos */
 
 .contact-item {
     display: flex;
     align-items: center;
     gap: 14px;
-    padding: 16px 0;
+
+    padding: 16px 8px;
+
     border-bottom: 1px solid var(--border-color);
+
+    transition: background-color 0.15s ease;
+}
+
+.contact-item:hover {
+    background-color: #f8fafc;
 }
 
 .contact-item:last-child {
@@ -89,47 +434,241 @@ h1, h2 {
     display: flex;
     align-items: center;
     justify-content: center;
+
     flex-shrink: 0;
-    width: 44px;
-    height: 44px;
+
+    width: 46px;
+    height: 46px;
+
     border-radius: 50%;
-    background-color: #e8eff8;
+
+    background-color: var(--primary-light);
     color: var(--primary-color);
-    font-weight: 600;
+
+    font-size: 0.9rem;
+    font-weight: 650;
 }
 
 .contact-details {
     flex: 1;
     min-width: 0;
+
     overflow-wrap: anywhere;
 }
 
 .contact-name {
-    font-weight: 600;
+    color: var(--text-color);
+    font-size: 0.98rem;
+    font-weight: 650;
+
     margin-bottom: 4px;
 }
 
 .contact-date {
-    font-size: 0.8rem;
-    color: #64748b;
+    font-size: 0.75rem;
+    color: var(--muted-color);
 }
 
+/* Estado vacío */
+
 .empty-state {
-    padding: 48px 16px;
+    padding: 40px 16px;
     text-align: center;
-    color: #64748b;
+    color: var(--muted-color);
+    font-size: 0.9rem;
+}
+
+.empty-state::before {
+    content: "\F4D0";
+
+    display: block;
+
+    font-family: "bootstrap-icons";
+    font-size: 2rem;
+
+    color: #94a3b8;
+
+    margin-bottom: 12px;
+}
+
+/* Mensajes de estado */
+
+.alert {
+    border-radius: var(--radius-sm);
+    font-size: 0.85rem;
+}
+
+#list-message {
+    color: var(--muted-color);
+    font-size: 0.85rem;
+}
+
+/* Paginación */
+
+.pagination-container {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 12px;
+    flex-wrap: wrap;
+
+    padding-top: 18px;
+    margin-top: 10px;
+
+    border-top: 1px solid var(--border-color);
+}
+
+.pagination-container .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+
+    min-height: 34px;
+    font-size: 0.78rem;
+}
+
+.page-info {
+    color: var(--muted-color);
+    font-size: 0.8rem;
+    text-align: center;
+}
+
+/* Pie de página */
+
+.app-footer {
+    padding: 20px 0;
+
+    border-top: 1px solid var(--border-color);
+
+    color: var(--muted-color);
+    font-size: 0.8rem;
+}
+
+.footer-content {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+/* Diseño responsive */
+
+@media (max-width: 991px) {
+
+    .main-content {
+        padding-top: 28px;
+    }
+
 }
 
 @media (max-width: 576px) {
-    main.container {
-        padding-top: 24px !important;
+
+    .navbar {
+        min-height: 60px;
+    }
+
+    .navbar-brand {
+        font-size: 0.85rem;
+    }
+
+    .brand-icon {
+        width: 32px;
+        height: 32px;
+        font-size: 1rem;
+    }
+
+    .brand-separator {
+        margin: 0 2px;
+    }
+
+    .demo-label {
+        display: none;
+    }
+
+    .main-content {
+        padding-top: 24px;
+        padding-bottom: 24px;
+    }
+
+    .page-heading h1 {
+        font-size: 1.55rem;
+    }
+
+    .page-heading p {
+        font-size: 0.85rem;
     }
 
     .card-body {
         padding: 18px !important;
     }
 
+    .panel-heading {
+        gap: 10px;
+    }
+
+    .panel-heading h2 {
+        font-size: 1rem;
+    }
+
     .contact-item {
-        flex-wrap: wrap;
+        gap: 10px;
+        padding: 14px 0;
+    }
+
+    .contact-avatar {
+        width: 38px;
+        height: 38px;
+    }
+
+    .pagination-container {
+        gap: 6px;
+    }
+
+    .footer-content {
+        flex-direction: column;
+        text-align: center;
+    }
+
+}
+
+/* Accesibilidad: movimiento reducido */
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        transition: none !important;
+    }
+}
+
+/* Ajuste de densidad visual en escritorio */
+
+@media (min-width: 992px) {
+    .main-content {
+        padding-top: 28px;
+    }
+
+    .page-heading {
+        margin-bottom: 22px;
+    }
+
+    .panel-heading {
+        padding-bottom: 14px;
+        margin-bottom: 16px;
+    }
+
+    .panel-card .card-body {
+        padding: 20px !important;
+    }
+
+    .contact-item {
+        padding: 12px 8px;
+    }
+
+    .demo-notice {
+        margin-top: 16px;
     }
 }
