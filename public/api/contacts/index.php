@@ -16,24 +16,53 @@ ini_set('log_errors', '1');
 
 require dirname(__DIR__, 3) . '/vendor/autoload.php';
 
+const MAX_BODY_SIZE = 8192;
+
+// Generar respuestas HTTP en formato JSON
+
 function respond(array $data, int $status = 200): never
 {
-    http_response_code($status);
-
-    header('Content-Type: application/json; charset=utf-8');
-
-    echo json_encode(
+    $json = json_encode(
         $data,
         JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
     );
 
+    http_response_code($status);
+
+    header('Content-Type: application/json; charset=utf-8');
+    header('X-Content-Type-Options: nosniff');
+    header('Cache-Control: no-store');
+
+    echo $json;
+
     exit;
 }
 
+// Construir el controlador y sus dependencias
+
+function buildController(): ContactController
+{
+    $pdo = DatabaseConnection::connect();
+
+    $repository = new MySqlContactRepository($pdo);
+
+    return new ContactController(
+        new CreateContact(
+            $repository,
+            new ContactValidator()
+        ),
+        new ListContacts($repository)
+    );
+}
+
 try {
-    $method = $_SERVER['REQUEST_METHOD'];
+
+    $method = $_SERVER['REQUEST_METHOD'] ?? '';
+
+    // Validar método HTTP
 
     if (!in_array($method, ['GET', 'POST'], true)) {
+
         header('Allow: GET, POST');
 
         respond([
@@ -42,43 +71,43 @@ try {
         ], 405);
     }
 
-    $pdo = DatabaseConnection::connect();
+    // Consultar contactos
 
-    $repository = new MySqlContactRepository($pdo);
+    if ($method === 'GET') {
 
-    $controller = new ContactController(
-        new CreateContact($repository, new ContactValidator()),
-        new ListContacts($repository)
-    );
+        $rawPage = $_GET['page'] ?? '1';
 
-   if ($method === 'GET') {
-    $rawPage = $_GET['page'] ?? '1';
+        $page = is_string($rawPage)
+            ? filter_var($rawPage, FILTER_VALIDATE_INT, [
+                'options' => ['min_range' => 1],
+            ])
+            : false;
 
-    $page = is_string($rawPage)
-        ? filter_var($rawPage, FILTER_VALIDATE_INT, [
-            'options' => ['min_range' => 1],
-        ])
-        : false;
+        if ($page === false) {
+            throw new ValidationException([
+                'page' => 'La página debe ser un entero positivo.',
+            ]);
+        }
 
-    if ($page === false) {
-        throw new ValidationException([
-            'page' => 'La página debe ser un entero positivo.',
+        $search = $_GET['search'] ?? '';
+
+        if (!is_string($search)) {
+            throw new ValidationException([
+                'search' => 'El criterio de búsqueda debe ser texto.',
+            ]);
+        }
+
+        // Conectar después de validar los parámetros HTTP
+
+        $controller = buildController();
+
+        respond([
+            'success' => true,
+            'data' => $controller->index($page, $search),
         ]);
     }
 
-    $search = $_GET['search'] ?? '';
-
-    if (!is_string($search)) {
-        throw new ValidationException([
-            'search' => 'El criterio de búsqueda debe ser texto.',
-        ]);
-    }
-
-    respond([
-        'success' => true,
-        'data' => $controller->index($page, $search),
-    ]);
-}
+    // Validar tipo de contenido para POST
 
     $contentType = strtolower(trim(explode(
         ';',
@@ -86,27 +115,85 @@ try {
     )[0]));
 
     if ($contentType !== 'application/json') {
+
         respond([
             'success' => false,
             'message' => 'Se requiere contenido JSON.',
         ], 415);
     }
 
-    $body = json_decode(
-        file_get_contents('php://input'),
+    // Validar tamaño declarado de la solicitud
+
+    $contentLength = $_SERVER['CONTENT_LENGTH'] ?? null;
+
+    if (
+        $contentLength !== null &&
+        (int) $contentLength > MAX_BODY_SIZE
+    ) {
+        respond([
+            'success' => false,
+            'message' => 'La solicitud supera el tamaño permitido.',
+        ], 413);
+    }
+
+    // Leer el cuerpo con un límite real de bytes
+
+    $rawBody = file_get_contents(
+        'php://input',
         false,
-        512,
-        JSON_THROW_ON_ERROR
+        null,
+        0,
+        MAX_BODY_SIZE + 1
     );
 
+    if ($rawBody === false) {
+        respond([
+            'success' => false,
+            'message' => 'No se pudo leer la solicitud.',
+        ], 400);
+    }
+
+    if (strlen($rawBody) > MAX_BODY_SIZE) {
+        respond([
+            'success' => false,
+            'message' => 'La solicitud supera el tamaño permitido.',
+        ], 413);
+    }
+
+    // Validar estructura JSON
+
+    try {
+
+        $body = json_decode(
+            $rawBody,
+            false,
+            512,
+            JSON_THROW_ON_ERROR
+        );
+
+    } catch (JsonException $exception) {
+
+        respond([
+            'success' => false,
+            'message' => 'JSON inválido.',
+        ], 400);
+    }
+
     if (!$body instanceof stdClass) {
+
         respond([
             'success' => false,
             'message' => 'El cuerpo debe ser un objeto JSON.',
         ], 400);
     }
 
-    $contact = $controller->create(get_object_vars($body));
+    // Conectar únicamente después de validar la solicitud HTTP
+
+    $controller = buildController();
+
+    $contact = $controller->create(
+        get_object_vars($body)
+    );
 
     respond([
         'success' => true,
@@ -114,13 +201,8 @@ try {
         'data' => $contact,
     ], 201);
 
-} catch (JsonException $exception) {
-    respond([
-        'success' => false,
-        'message' => 'JSON inválido.',
-    ], 400);
-
 } catch (ValidationException $exception) {
+
     respond([
         'success' => false,
         'message' => $exception->getMessage(),
@@ -128,9 +210,11 @@ try {
     ], 422);
 
 } catch (DuplicateContactException $exception) {
+
     $errors = [];
 
     foreach ($exception->fields as $field) {
+
         $errors[$field] = match ($field) {
             'email' => 'El correo electrónico ya está registrado.',
             'phone' => 'El teléfono ya está registrado.',
@@ -145,6 +229,7 @@ try {
     ], 409);
 
 } catch (Throwable $exception) {
+
     error_log(
         get_class($exception) . ': ' . $exception->getCode()
     );
