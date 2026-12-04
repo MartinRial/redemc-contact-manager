@@ -1,252 +1,138 @@
-
 # RedEMC Contact Manager
 
-Aplicación web de gestión de contactos desarrollada como parte de una prueba técnica de selección laboral para RedEMC.
-
-[Abrir la demostración pública en Railway](https://redemc-contact-manager-production-145ee654.up.railway.app/).
-Usá únicamente datos ficticios. La demo y la rama de trabajo local pueden corresponder a versiones distintas.
-
-Permite registrar, consultar y buscar contactos de manera dinámica, sin recargar la página, mediante una interfaz responsive y una API desarrollada en PHP.
-
-## Funcionalidades
+**[Abrir la demostración en Railway](https://redemc-contact-manager-production-145ee654.up.railway.app/)**
 
-- Registro de contactos mediante AJAX.
-- Validaciones del lado del cliente y del servidor.
-- Prevención de correos electrónicos y teléfonos duplicados.
-- Listado ordenado por fecha de registro descendente.
-- Paginación dinámica de ocho contactos.
-- Búsqueda por nombre y correo electrónico.
-- Manejo de errores de conexión y tiempos de espera.
-- Recuperación ante fallos de sincronización del listado.
-- Interfaz responsive y accesible.
-- Edición y eliminación de contactos habilitables en el entorno local.
+Aplicación web de gestión de contactos desarrollada para la prueba técnica de selección de RedEMC. Permite registrar, consultar, buscar, editar y eliminar contactos sin recargar la página.
 
-## Tecnologías utilizadas
+La demo es pública, se comparte entre visitantes y tiene habilitada la edición y la eliminación. **Usá únicamente datos ficticios.**
 
-| Tecnología | Propósito |
-|---|---|
-| HTML5 | Estructura semántica |
-| CSS3 | Estilos personalizados |
-| Bootstrap 5.3 | Interfaz responsive |
-| Bootstrap Icons | Iconografía |
-| JavaScript | Comportamiento del cliente |
-| jQuery | Manipulación del DOM y AJAX |
-| PHP 8.4 | Backend y API |
-| MySQL 8.4 | Persistencia de datos |
-| PDO | Acceso a la base de datos |
-| Composer | Autoloading PSR-4 |
-| Docker | Entornos reproducibles |
-| Docker Compose | Orquestación local |
-| Git | Control de versiones |
+## Cómo evaluar la demostración
 
-## Arquitectura
+1. Registrá un contacto ficticio, por ejemplo **María Pérez** con un correo de prueba que todavía no exista. El teléfono es opcional. Al guardar, el contacto aparece al comienzo del listado sin recargar la página.
+2. Buscalo por nombre o correo y recargá la página para comprobar que sigue guardado. El listado se ordena del contacto más reciente al más antiguo y muestra hasta ocho por página.
+3. Editá el contacto y confirmá el cambio en el listado. En el modal, **Guardar cambios** se habilita cuando se modifica un valor. Después podés eliminar el contacto desde el diálogo de confirmación.
 
-El proyecto utiliza una arquitectura por capas orientada a la separación de responsabilidades, mantenibilidad y facilidad de prueba.
+El formulario muestra errores junto al campo correspondiente y conserva los datos ingresados. El correo sugiere `gmail.com`, `hotmail.com` y `outlook.com` después de escribir `@` y permite ingresar cualquier otro dominio válido. El alta incluye un botón para limpiar el formulario.
 
-### Domain
+## Ejecución local
 
-Contiene la entidad Contact, el contrato del repositorio y las excepciones relacionadas con el dominio.
+Necesitás Git, Docker y Docker Compose v2.
 
-### Application
+```bash
+git clone https://github.com/MartinRial/redemc-contact-manager.git
+cd redemc-contact-manager
+```
 
-Contiene los casos de uso y las validaciones necesarias para ejecutar las operaciones de la aplicación.
+Copiá [`.env.example`](.env.example) a `.env` con `Copy-Item .env.example .env` en PowerShell o `cp .env.example .env` en Linux y macOS. Definí `DB_PASSWORD` y `DB_ROOT_PASSWORD` para tu instancia local. Para probar la edición y la eliminación, establecé `CONTACT_MANAGEMENT_ENABLED=true`.
 
-### Infrastructure
+```bash
+docker compose up -d --build --wait
+docker compose ps
+```
 
-Contiene la implementación de persistencia mediante MySQL y la configuración de la conexión utilizando PDO.
+Abrí [la aplicación local](http://localhost:8088/). Compose inicia PHP con Apache y MySQL 8.4. La primera vez que se crea el volumen de MySQL, se ejecuta [`database/schema.sql`](database/schema.sql).
 
-### Http
+Si cambiás la habilitación de edición y eliminación, aplicá el cambio con `docker compose up -d app` y recargá la página. Para detener los servicios y conservar los datos del volumen, ejecutá `docker compose down`.
 
-Contiene el controlador responsable de coordinar las solicitudes con los casos de uso.
+## Validaciones
 
-La implementación aplica principios de separación de responsabilidades, inversión de dependencias e inyección de dependencias.
+| Campo | Reglas |
+| --- | --- |
+| Nombre | Obligatorio. Solo letras y espacios, incluidas las tildes y la ñ. Hasta 150 caracteres. |
+| Correo electrónico | Obligatorio. Formato válido, hasta 254 bytes y único sin distinguir mayúsculas de minúsculas. |
+| Teléfono | Opcional. Nueve dígitos, comienza por `09` y debe ser único cuando se informa. |
 
-## Estructura del proyecto
+La interfaz valida antes de enviar. El backend aplica las reglas definitivas y MySQL impone las restricciones de unicidad incluso ante escrituras concurrentes.
 
-    redemc-contact-manager/
-    ├── config/
-    ├── database/
-    │   └── schema.sql
-    ├── public/
-    │   ├── api/
-    │   ├── assets/
-    │   │   ├── css/
-    │   │   └── js/
-    │   └── index.php
-    ├── src/
-    │   ├── Application/
-    │   ├── Domain/
-    │   ├── Http/
-    │   └── Infrastructure/
-    ├── tests/
-    │   ├── Frontend/
-    │   ├── Http/
-    │   ├── Integration/
-    │   └── Unit/
-    ├── .env.example
-    ├── composer.json
-    ├── composer.lock
-    ├── compose.yaml
-    ├── Dockerfile
-    ├── PROCESO_IA.md
-    └── README.md
+## Tecnologías y arquitectura
 
-## Instalación y ejecución local
+La interfaz usa HTML, CSS, Bootstrap 5.3, Bootstrap Icons y jQuery para las solicitudes AJAX. El servidor usa PHP 8.4, Apache, Composer con autoload PSR-4 y PDO para acceder a MySQL.
 
-### Requisitos
+| Directorio | Responsabilidad |
+| --- | --- |
+| [`public/`](public/) | Interfaz y punto de entrada de la API. |
+| [`src/Http/`](src/Http/) | Controlador que adapta las entradas y serializa los resultados. |
+| [`src/Application/`](src/Application/) | Casos de uso, validación y comprobaciones de unicidad. |
+| [`src/Domain/`](src/Domain/) | Entidad `Contact`, contrato del repositorio y excepciones de dominio. |
+| [`src/Infrastructure/`](src/Infrastructure/) | Conexión PDO y repositorio MySQL. |
 
-- Git.
-- Docker.
-- Docker Compose.
+Los casos de uso reciben un `ContactRepositoryInterface`. El punto de entrada HTTP les inyecta la implementación `MySqlContactRepository`, lo que permite probar la lógica de aplicación con otro repositorio.
 
-No es necesario instalar PHP, Apache, Composer ni MySQL directamente en el sistema operativo.
+## API HTTP
 
-### 1. Clonar el repositorio
+| Método y ruta | Éxito | Contenido de `data` |
+| --- | ---: | --- |
+| `GET /api/contacts/` | `200` | Listado y paginación. |
+| `GET /api/contacts/?id=N` | `200` | Contacto consultado. |
+| `POST /api/contacts/` | `201` | Contacto registrado. |
+| `PUT /api/contacts/?id=N` | `200` | Contacto actualizado. |
+| `DELETE /api/contacts/?id=N` | `200` | ID eliminado en `data.id`. |
 
-    git clone https://github.com/MartinRial/redemc-contact-manager.git
-    cd redemc-contact-manager
+Para listar o buscar, usá `GET /api/contacts/?page=1&search=Maria`. `page` empieza en 1 y `search` es opcional. El listado devuelve `contacts`, `page`, `pageSize`, `total` y `totalPages`. Un contacto se representa con `id`, `name`, `email`, `phone` y `createdAt`.
 
-### 2. Configurar las variables de entorno
+`POST` y `PUT` reciben `Content-Type: application/json` y un objeto de hasta 8192 bytes.
 
-En Windows PowerShell:
+```json
+{
+  "name": "María Pérez",
+  "email": "maria@example.com",
+  "phone": ""
+}
+```
 
-    Copy-Item .env.example .env
+`PUT` conserva el ID y la fecha de alta, y devuelve `200` aunque los valores sean iguales. Omitir el teléfono o enviar `null` o `""` lo deja sin asignar. `DELETE` se envía con el cuerpo vacío.
 
-Configurar las credenciales correspondientes en el archivo .env.
+Las respuestas exitosas incluyen `success: true` y `data`. Las escrituras exitosas también incluyen `message`. Los errores devuelven `success: false` y `message`, con `errors` por campo para validación o duplicados.
 
-Este archivo está excluido del control de versiones.
+| Código | Significado |
+| --- | --- |
+| `400` | Solicitud incorrecta, por ejemplo JSON mal formado. |
+| `403` | Edición y eliminación deshabilitadas. |
+| `404` | Contacto inexistente. |
+| `405` | Método no admitido para la ruta. |
+| `409` | Correo o teléfono duplicado. |
+| `413` | Cuerpo de solicitud demasiado grande. |
+| `415` | Tipo de contenido no admitido. |
+| `422` | Datos o parámetros inválidos. |
+| `500` | Error interno con mensaje genérico. |
 
-### 3. Construir e iniciar los contenedores
+### Disponibilidad de edición y eliminación
 
-    docker compose up -d --build
+Solo el valor exacto `CONTACT_MANAGEMENT_ENABLED=true` habilita las acciones en la interfaz y los métodos `PUT` y `DELETE` en la API. Con la variable ausente o en `false`, `GET` y `POST` siguen disponibles. La configuración local viene en `false`. La demo pública la tiene habilitada para evaluar el CRUD completo y cualquier visitante puede editar o eliminar contactos.
 
-### 4. Verificar los servicios
-
-    docker compose ps
-
-### 5. Acceder a la aplicación
-
-http://localhost:8088/
-
-El esquema de la base de datos se inicializa automáticamente al crear un volumen MySQL vacío.
-
-### Probar edición y eliminación en local
-
-En el `.env` local, usar `CONTACT_MANAGEMENT_ENABLED=true` y ejecutar `docker compose up -d app` para aplicar el cambio. Usar una base de pruebas y contactos ficticios, ya que la eliminación es permanente.
-
-1. Abrir la aplicación y registrar un contacto ficticio.
-2. Pulsar **Editar**, cambiar el nombre o el correo y guardar. Buscar el valor nuevo y recargar la página para comprobar que se guardó.
-3. Pulsar **Eliminar**, cancelar una vez y comprobar que el contacto sigue visible. Volver a abrir el diálogo y confirmar la eliminación.
-4. Con nueve contactos, eliminar el único contacto de la segunda página y verificar que el listado vuelve a la primera manteniendo el filtro activo.
-5. Volver a `CONTACT_MANAGEMENT_ENABLED=false`, ejecutar `docker compose up -d app` y recargar. El listado y el alta siguen disponibles y desaparecen las acciones de gestión.
-
-### Detener los servicios
-
-    docker compose down
-
-Los datos permanecen almacenados en el volumen persistente de MySQL.
-
-## API
-
-Endpoint principal:
-
-    /api/contacts/
-
-| Método y recurso | Código de éxito | Contenido de `data` |
-|---|---:|---|
-| `GET /api/contacts/` | 200 | Listado y metadatos de paginación |
-| `POST /api/contacts/` | 201 | Contacto registrado |
-| `GET /api/contacts/?id=N` | 200 | Contacto consultado |
-| `PUT /api/contacts/?id=N` | 200 | Contacto editado |
-| `DELETE /api/contacts/?id=N` | 200 | Objeto con el ID eliminado |
-
-Las respuestas JSON incluyen `success`. Las exitosas incluyen `data`, con `message` adicional en las escrituras. Los errores incluyen `message` y pueden identificar campos en `errors`. Un contacto contiene `id`, `name`, `email`, `phone` y `createdAt`.
-
-### Consultar contactos
-
-    GET /api/contacts/?page=1
-
-El listado devuelve `contacts`, `page`, `pageSize`, `total` y `totalPages`. Cada página contiene hasta ocho contactos, ordenados por fecha de alta e ID descendentes.
-
-### Buscar contactos
-
-    GET /api/contacts/?page=1&search=Maria
-
-### Registrar un contacto
-
-    POST /api/contacts/
-    Content-Type: application/json
-
-    {
-        "name": "María Pérez",
-        "email": "maria@example.com",
-        "phone": ""
-    }
-
-### Editar o eliminar un contacto
-
-`PUT` recibe un objeto `application/json` con el mismo formato que el alta y devuelve el contacto editado. El nombre y el correo son obligatorios. Un teléfono omitido, vacío o `null` quita el teléfono. El ID y la fecha de alta se conservan, incluso al guardar sin cambios.
-
-`DELETE` se envía sin cuerpo y devuelve `200` con el ID en `data.id`. Si el contacto ya se eliminó, una segunda solicitud devuelve `404`.
-
-La consulta por ID sigue disponible con la gestión deshabilitada.
-
-### Códigos de respuesta
-
-| Código | Descripción |
-|---|---|
-| 200 | Consulta, edición o eliminación exitosa |
-| 201 | Contacto registrado |
-| 400 | Solicitud incorrecta |
-| 403 | Edición y eliminación deshabilitadas |
-| 404 | Contacto inexistente |
-| 405 | Método no permitido |
-| 409 | Contacto duplicado |
-| 413 | Solicitud demasiado grande |
-| 415 | Tipo de contenido no admitido |
-| 422 | Error de validación |
-| 500 | Error interno |
-
-## Seguridad e integridad de datos
-
-Se implementaron las siguientes medidas:
-
-- Consultas preparadas mediante PDO.
-- Validación de datos en el backend.
-- Restricciones UNIQUE en MySQL.
-- Renderizado de contenido dinámico mediante operaciones de texto.
-- Credenciales mediante variables de entorno.
-- Límite de 8192 bytes para el cuerpo JSON de las solicitudes POST y PUT.
-- Validación temprana de solicitudes HTTP.
-- Ocultación de errores internos en producción.
-- Desactivación de la exposición de la versión de PHP.
-- Cabeceras Content-Type, X-Content-Type-Options y Cache-Control.
-- Base de datos local sin puerto publicado.
-
-Solo el valor exacto `true` en `CONTACT_MANAGEMENT_ENABLED` habilita `PUT` y `DELETE`. Con la variable ausente, en `false` o con otro valor, la API responde `403` a las operaciones de gestión. GET y POST siguen disponibles. La variable controla la disponibilidad de la función para toda la instancia. Mantenerla en `false` en el servicio público, donde el acceso es anónimo.
-
-## Robustez y experiencia de usuario
-
-Las operaciones de consulta y registro se gestionan de manera independiente.
-
-Si un contacto se registra correctamente, pero falla la actualización posterior del listado, el contacto confirmado permanece visible y el usuario puede reintentar la consulta.
-
-También se implementaron:
-
-- Timeout de 10 segundos para consultas GET.
-- Timeout de 15 segundos para solicitudes POST, PUT y DELETE.
-- Prevención de escrituras simultáneas desde la interfaz.
-- Debounce de 350 milisegundos en el buscador.
-- Cancelación de consultas anteriores.
-- Conservación de los datos ante resultados de registro inciertos.
-
-La edición y la eliminación conservan el filtro activo. Si falla la consulta después de una operación confirmada, el listado conserva el cambio y ofrece un reintento de lectura. Si se pierde la confirmación de una edición o eliminación, se puede verificar el estado del contacto por ID. La interfaz conserva el borrador mientras el resultado sea incierto y deja cualquier reenvío a decisión del usuario.
+## Despliegue en Railway
+
+La demo usa dos servicios en el mismo proyecto y entorno. El servicio web ejecuta PHP 8.4 con Apache. El servicio MySQL conserva los datos en un volumen persistente y la aplicación se conecta por red privada.
+
+1. Vinculá el servicio web al repositorio de GitHub. Railway construye la aplicación con el [`Dockerfile`](Dockerfile) de la raíz, que instala `pdo_mysql` y configura Apache para servir `public/`. [Dockerfiles en Railway](https://docs.railway.com/builds/dockerfiles)
+2. Agregá el servicio MySQL al mismo entorno. Configurá las variables del servicio web con las referencias de la tabla. Reemplazá `MySQL` por el nombre del servicio si es distinto. [MySQL en Railway](https://docs.railway.com/databases/mysql)
+3. Ejecutá [`database/schema.sql`](database/schema.sql) en la base de destino con un cliente MySQL autorizado. En Railway este paso se realiza por separado. El montaje automático del esquema está definido para Compose en local.
+4. Generá el dominio público HTTPS para el servicio web y asocialo al puerto `80` de Apache. [Dominios en Railway](https://docs.railway.com/networking/domains/working-with-domains)
+
+| Variable del servicio web | Valor o referencia |
+| --- | --- |
+| `DB_HOST` | `${{MySQL.MYSQLHOST}}` |
+| `DB_PORT` | `${{MySQL.MYSQLPORT}}` |
+| `DB_NAME` | `${{MySQL.MYSQLDATABASE}}` |
+| `DB_USER` | `${{MySQL.MYSQLUSER}}` |
+| `DB_PASSWORD` | `${{MySQL.MYSQLPASSWORD}}` |
+| `CONTACT_MANAGEMENT_ENABLED` | `true` en la demo pública para evaluar edición y eliminación. |
+
+## Manejo de errores y alcance de la demo
+
+- Las consultas tienen un límite de 10 segundos y las escrituras de 15 segundos. El buscador espera 350 ms y cancela las consultas anteriores.
+- La interfaz comprueba la respuesta de la API antes de confirmar una escritura. Si esta se confirmó pero falla la consulta posterior, conserva el cambio confirmado en la vista y ofrece reintentar la lectura. Cuando el resultado es incierto, mantiene el borrador o el diálogo y deja el reenvío a decisión del usuario.
+- La edición y la eliminación mantienen el filtro activo. Si una eliminación deja vacía la página actual, el listado ajusta la paginación.
+- PDO usa consultas preparadas. La API registra los errores internos en el servidor y devuelve mensajes genéricos al cliente. Las credenciales se configuran en el entorno.
+- La demo carece de autenticación y limitación de frecuencia. Las eliminaciones son definitivas y, si dos personas editan el mismo contacto a la vez, prevalece la última actualización. Bootstrap, Bootstrap Icons y jQuery se cargan desde CDN.
 
 ## Pruebas
 
+Durante la estabilización local se aprobaron **397 de 398 comprobaciones**. Fueron 359 de 360 comprobaciones comparables con la auditoría anterior y 38 de 38 regresiones nuevas. El total incluye las 142 comprobaciones aprobadas de las siete suites PHP. El único caso fallido fue exploratorio y corresponde a un nombre con tilde representada mediante un carácter Unicode combinante. La revisión de interfaz se realizó en Chrome y Edge, con tamaños de escritorio y móvil.
+
 ### Ejecutar las siete suites PHP
 
-Ejecutá estos comandos en PowerShell desde la raíz del proyecto. Crean un proyecto Compose con nombre único y un volumen MySQL vacío. Las instancias con la gestión habilitada y deshabilitada comparten esa base descartable. Una tercera instancia apunta a sí misma, donde MySQL no está disponible, y comprueba las validaciones independientes de la base. Los servicios quedan en la red interna de Docker.
+Ejecutá este bloque en PowerShell desde la raíz del repositorio. Crea un proyecto Compose descartable con un volumen MySQL vacío y tres instancias web sin puertos publicados. Dos comparten la base de pruebas con gestión habilitada y deshabilitada. La tercera valida el comportamiento cuando MySQL no está disponible.
 
 ```powershell
 $qaProject = 'redemc-qa-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
@@ -278,9 +164,9 @@ docker exec $qaOn php /tmp/redemc-tests/Integration/MySqlContactRepositoryTest.p
 docker exec $qaOn php /tmp/redemc-tests/Http/ContactManagementTest.php "http://$qaOn" "http://$qaOff" "http://$qaNoDb"
 ```
 
-Cada comprobación aprobada imprime `PASS`. Cada suite debe terminar con código de salida 0. Ejecutalas en orden sobre la base nueva. La suite HTTP crea contactos ficticios y los retira al terminar. Su tercera URL es opcional y permite incluir los casos de MySQL no disponible.
+Cada comprobación exitosa imprime `PASS`. Ejecutá las suites en el orden mostrado. Cada comando `docker exec` debe terminar con código de salida 0, que podés consultar con `$LASTEXITCODE` inmediatamente después. La tercera URL de la suite HTTP permite incluir las comprobaciones sin base de datos.
 
-Al finalizar, eliminá solo los contenedores y el volumen de ese proyecto de pruebas.
+En la misma sesión, eliminá los recursos descartables cuando termines.
 
 ```powershell
 docker rm -f $qaOn $qaOff $qaNoDb
@@ -288,36 +174,10 @@ docker compose -p $qaProject --env-file $qaEnv down --volumes
 Remove-Item -LiteralPath $qaEnv
 ```
 
-Las pruebas de interfaz están en [`tests/Frontend/`](tests/Frontend/). Las instrucciones al inicio de cada archivo indican cómo ejecutarlo desde la consola del navegador en una instancia local. Para los escenarios de edición, usá una instancia de prueba con la gestión habilitada.
+### Pruebas de interfaz
 
-## Configuración de Railway
-
-La demo pública se enlaza al inicio. Su versión se identifica mediante el commit que figura en el historial de despliegues de Railway. Esta configuración describe los servicios, variables y pasos que requiere el repositorio.
-
-1. Configurá el repositorio GitHub como origen del servicio web y usá el [Dockerfile](Dockerfile) de la raíz. La imagen instala PDO MySQL, sirve `public/` con Apache y escucha en el puerto `80`. Asociá el dominio público al puerto `80` del servicio web. [Dockerfiles en Railway](https://docs.railway.com/builds/dockerfiles) · [Dominios y puertos](https://docs.railway.com/networking/domains/working-with-domains)
-2. Usá un servicio MySQL con almacenamiento persistente dentro del mismo proyecto y entorno, accesible por red privada. Asigná en el servicio web las variables de la tabla. Usá referencias al servicio MySQL para que Railway resuelva los valores sin publicarlos. [MySQL en Railway](https://docs.railway.com/databases/mysql) · [Red privada de Railway](https://docs.railway.com/networking/private-networking)
-3. Inicializá la base de destino con [`database/schema.sql`](database/schema.sql) desde un cliente MySQL autorizado. El montaje automático de ese archivo en [`compose.yaml`](compose.yaml) corresponde al primer inicio del volumen local. La inicialización en Railway se realiza por separado.
-4. Conservá `CONTACT_MANAGEMENT_ENABLED=false` en el servicio público. Para verificar una entrega, contrastá el commit del despliegue con el código presentado y probá el alta y el listado con un contacto ficticio.
-
-| Variable del servicio web | Valor o referencia |
-|---|---|
-| `DB_HOST` | `MYSQLHOST` del servicio MySQL, mediante su host privado |
-| `DB_PORT` | `MYSQLPORT` del servicio MySQL |
-| `DB_NAME` | `MYSQLDATABASE` |
-| `DB_USER` | `MYSQLUSER` |
-| `DB_PASSWORD` | `MYSQLPASSWORD` |
-| `CONTACT_MANAGEMENT_ENABLED` | `false` |
-
-Por ejemplo, si el servicio se llama `MySQL`, una referencia privada es `${{MySQL.MYSQLHOST}}`. Usá el nombre real del servicio en las referencias.
-
-## Limitaciones de la demo
-
-- Alta y consulta son públicas. La aplicación carece de autenticación y limitación de frecuencia. Usá datos ficticios y conservá la gestión apagada en entornos públicos.
-- Las eliminaciones son definitivas. Entre ediciones simultáneas de un mismo contacto prevalece la última que se guarda.
-- Si se pierde la respuesta de un alta, la interfaz conserva el formulario. Consultá el listado antes de decidir si repetís la operación.
-- Las versiones de Bootstrap, Bootstrap Icons y jQuery se cargan desde CDN. La interfaz depende de que esos recursos estén disponibles.
-- La cobertura de navegador de la auditoría local incluye Chrome y Edge, ambos basados en Chromium.
+Los scripts de [`tests/Frontend/`](tests/Frontend/) se ejecutan desde la consola del navegador. Abrí una instancia local de prueba con la gestión habilitada y seguí las instrucciones al inicio de cada archivo. Ejecutá un script a la vez y recargá la página entre pruebas.
 
 ## Uso de inteligencia artificial
 
-El proceso de utilización de herramientas de inteligencia artificial, las decisiones técnicas y los aprendizajes obtenidos se documentan en [PROCESO_IA.md](PROCESO_IA.md).
+Las herramientas utilizadas, las decisiones técnicas y los aprendizajes del desarrollo se documentan en [`PROCESO_IA.md`](PROCESO_IA.md).
