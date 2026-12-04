@@ -12,9 +12,20 @@ interface ContactRepositoryInterface
         ?string $phone
     ): Contact;
 
-    public function existsByEmail(string $email): bool;
+    public function findById(int $id): ?Contact;
 
-    public function existsByPhone(string $phone): bool;
+    public function update(
+        int $id,
+        string $name,
+        string $email,
+        ?string $phone
+    ): ?Contact;
+
+    public function delete(int $id): bool;
+
+    public function existsByEmail(string $email, ?int $excludeId = null): bool;
+
+    public function existsByPhone(string $phone, ?int $excludeId = null): bool;
 
     /**
      * @return list<Contact>

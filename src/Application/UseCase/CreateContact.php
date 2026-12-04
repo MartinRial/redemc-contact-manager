@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\UseCase;
 
+use App\Application\Validation\ContactUniqueness;
 use App\Application\Validation\ContactValidator;
 use App\Domain\Contact;
 use App\Domain\ContactRepositoryInterface;
@@ -28,7 +29,8 @@ final class CreateContact
             $phone
         );
 
-        $duplicates = $this->findDuplicates(
+        $duplicates = ContactUniqueness::findConflicts(
+            $this->repository,
             $data['email'],
             $data['phone']
         );
@@ -45,35 +47,13 @@ final class CreateContact
             );
         } catch (DuplicateContactException $exception) {
             throw new DuplicateContactException(
-                $this->findDuplicates(
+                ContactUniqueness::findConflicts(
+                    $this->repository,
                     $data['email'],
                     $data['phone']
                 ),
                 $exception
             );
         }
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function findDuplicates(
-        string $email,
-        ?string $phone
-    ): array {
-        $duplicates = [];
-
-        if ($this->repository->existsByEmail($email)) {
-            $duplicates[] = 'email';
-        }
-
-        if (
-            $phone !== null &&
-            $this->repository->existsByPhone($phone)
-        ) {
-            $duplicates[] = 'phone';
-        }
-
-        return $duplicates;
     }
 }

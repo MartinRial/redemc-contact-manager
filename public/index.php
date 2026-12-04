@@ -1,3 +1,4 @@
+<?php $contactManagementEnabled = getenv('CONTACT_MANAGEMENT_ENABLED') === 'true'; ?>
 <!DOCTYPE html>
 <html lang="es">
 
@@ -25,7 +26,9 @@
 
     <!-- Estilos personalizados -->
 
-<link rel="stylesheet" href="/assets/css/styles.css?v=2"></head>
+    <link rel="stylesheet" href="/assets/css/styles.css?v=6">
+
+</head>
 
 <body>
 
@@ -106,6 +109,16 @@
 
                             </div>
 
+                            <button type="button"
+                                    id="clear-contact-form"
+                                    class="btn btn-outline-secondary form-clear-button"
+                                    title="Limpiar formulario"
+                                    aria-label="Limpiar formulario"
+                                    aria-controls="contact-form"
+                                    disabled>
+                                <i class="bi bi-eraser" aria-hidden="true"></i>
+                            </button>
+
                         </div>
 
                         <div id="form-message"
@@ -171,13 +184,18 @@
                                            aria-hidden="true"></i>
                                     </span>
 
-                                    <input type="email"
+                                    <input type="text"
                                            class="form-control"
                                            id="email"
                                            name="email"
                                            maxlength="254"
                                            autocomplete="email"
+                                           inputmode="email"
                                            placeholder="nombre@ejemplo.com"
+                                           role="combobox"
+                                           aria-autocomplete="list"
+                                           aria-expanded="false"
+                                           aria-controls="email-domain-suggestions"
                                            aria-describedby="email-error"
                                            required>
 
@@ -185,6 +203,9 @@
                                          class="invalid-feedback"></div>
 
                                 </div>
+
+                                <ul id="email-domain-suggestions" class="email-domain-suggestions"
+                                    role="listbox" aria-label="Dominios de correo sugeridos" hidden></ul>
 
                             </div>
 
@@ -358,6 +379,10 @@
 
                         <!-- Estado de la consulta -->
 
+                        <?php if ($contactManagementEnabled): ?>
+                            <div id="management-message" role="status" aria-live="polite"></div>
+                        <?php endif; ?>
+
                         <div id="list-message"
                              role="status"
                              aria-live="polite"></div>
@@ -420,6 +445,90 @@
 
     </main>
 
+    <?php if ($contactManagementEnabled): ?>
+        <div class="modal fade"
+             id="edit-contact-modal"
+             tabindex="-1"
+             aria-labelledby="edit-contact-title"
+             aria-hidden="true"
+             data-bs-backdrop="static">
+            <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+                <form class="modal-content panel-card" id="edit-contact-form" novalidate>
+                    <div class="modal-header">
+                        <h2 class="modal-title fs-5" id="edit-contact-title">Editar contacto</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="contact-modal-message" role="status" aria-live="polite"></div>
+                        <button type="button" class="btn btn-outline-secondary btn-sm contact-verify-button mb-3" hidden>
+                            Verificar estado
+                        </button>
+
+                        <div class="mb-3">
+                            <label for="edit-name" class="form-label">Nombre <span class="required-mark">*</span></label>
+                            <input type="text" class="form-control" id="edit-name" name="name"
+                                   maxlength="150" autocomplete="name" aria-describedby="edit-name-error" required>
+                            <div id="edit-name-error" class="invalid-feedback"></div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="edit-email" class="form-label">Correo electrónico <span class="required-mark">*</span></label>
+                            <input type="text" class="form-control" id="edit-email" name="email"
+                                   maxlength="254" autocomplete="email" inputmode="email"
+                                   role="combobox" aria-autocomplete="list" aria-expanded="false"
+                                   aria-controls="edit-email-domain-suggestions" aria-describedby="edit-email-error" required>
+                            <div id="edit-email-error" class="invalid-feedback"></div>
+                            <ul id="edit-email-domain-suggestions" class="email-domain-suggestions"
+                                role="listbox" aria-label="Dominios de correo sugeridos" hidden></ul>
+                        </div>
+                        <div>
+                            <label for="edit-phone" class="form-label">Teléfono <span class="optional-label">(opcional)</span></label>
+                            <input type="tel" class="form-control" id="edit-phone" name="phone"
+                                   maxlength="9" inputmode="numeric" autocomplete="tel-national"
+                                   aria-describedby="edit-phone-help edit-phone-error">
+                            <div id="edit-phone-error" class="invalid-feedback"></div>
+                            <div class="form-text" id="edit-phone-help">Nueve dígitos, comenzando por 09.</div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary" id="save-contact-button" disabled>Guardar cambios</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="modal fade"
+             id="delete-contact-modal"
+             tabindex="-1"
+             aria-labelledby="delete-contact-title"
+             aria-describedby="delete-contact-description"
+             aria-hidden="true"
+             data-bs-backdrop="static">
+            <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+                <div class="modal-content panel-card">
+                    <div class="modal-header">
+                        <h2 class="modal-title fs-5" id="delete-contact-title">Eliminar contacto</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="contact-modal-message" role="status" aria-live="polite"></div>
+                        <p id="delete-contact-description" class="contact-delete-description">
+                            ¿Querés eliminar definitivamente a <strong id="delete-contact-name"></strong>?
+                            Esta acción es permanente.
+                        </p>
+                        <button type="button" class="btn btn-outline-secondary btn-sm contact-verify-button" hidden>
+                            Verificar estado
+                        </button>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="button" class="btn btn-danger" id="delete-contact-button">Eliminar contacto</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    <?php endif; ?>
+
     <!-- Pie de página -->
 
     <footer class="app-footer">
@@ -446,9 +555,16 @@
 
     <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
 
+    <?php if ($contactManagementEnabled): ?>
+        <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+                integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
+                crossorigin="anonymous"></script>
+    <?php endif; ?>
+
     <!-- Lógica de contactos -->
 
-    <script src="/assets/js/contacts.js"></script>
+    <script src="/assets/js/contacts.js?v=7"></script>
+    <script src="/assets/js/email-domain-suggestions.js?v=2"></script>
 
 </body>
 

@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 use App\Application\Exception\ValidationException;
 use App\Application\UseCase\CreateContact;
+use App\Application\UseCase\DeleteContact;
+use App\Application\UseCase\GetContact;
 use App\Application\UseCase\ListContacts;
+use App\Application\UseCase\UpdateContact;
 use App\Application\Validation\ContactValidator;
+use App\Domain\ContactNotFoundException;
 use App\Domain\DuplicateContactException;
 use App\Http\Controller\ContactController;
 use App\Infrastructure\Database\DatabaseConnection;
@@ -42,86 +46,20 @@ function respond(array $data, int $status = 200): never
 
 function buildController(): ContactController
 {
-    $pdo = DatabaseConnection::connect();
-
-    $repository = new MySqlContactRepository($pdo);
+    $repository = new MySqlContactRepository(DatabaseConnection::connect(...));
+    $validator = new ContactValidator();
 
     return new ContactController(
-        new CreateContact(
-            $repository,
-            new ContactValidator()
-        ),
-        new ListContacts($repository)
+        new CreateContact($repository, $validator),
+        new ListContacts($repository),
+        new GetContact($repository),
+        new UpdateContact($repository, $validator),
+        new DeleteContact($repository)
     );
 }
 
-try {
-
-    $method = $_SERVER['REQUEST_METHOD'] ?? '';
-
-    // Validar método HTTP
-
-    if (!in_array($method, ['GET', 'POST'], true)) {
-
-        header('Allow: GET, POST');
-
-        respond([
-            'success' => false,
-            'message' => 'Método no permitido.',
-        ], 405);
-    }
-
-    // Consultar contactos
-
-    if ($method === 'GET') {
-
-        $rawPage = $_GET['page'] ?? '1';
-
-        $page = is_string($rawPage)
-            ? filter_var($rawPage, FILTER_VALIDATE_INT, [
-                'options' => ['min_range' => 1],
-            ])
-            : false;
-
-        if ($page === false) {
-            throw new ValidationException([
-                'page' => 'La página debe ser un entero positivo.',
-            ]);
-        }
-
-        $search = $_GET['search'] ?? '';
-
-        if (!is_string($search)) {
-            throw new ValidationException([
-                'search' => 'El criterio de búsqueda debe ser texto.',
-            ]);
-        }
-
-        // Conectar después de validar los parámetros HTTP
-
-        $controller = buildController();
-
-        respond([
-            'success' => true,
-            'data' => $controller->index($page, $search),
-        ]);
-    }
-
-    // Validar tipo de contenido para POST
-
-    $contentType = strtolower(trim(explode(
-        ';',
-        $_SERVER['CONTENT_TYPE'] ?? ''
-    )[0]));
-
-    if ($contentType !== 'application/json') {
-
-        respond([
-            'success' => false,
-            'message' => 'Se requiere contenido JSON.',
-        ], 415);
-    }
-
+function readRequestBody(): string
+{
     // Validar tamaño declarado de la solicitud
 
     $contentLength = $_SERVER['CONTENT_LENGTH'] ?? null;
@@ -160,10 +98,28 @@ try {
         ], 413);
     }
 
+    return $rawBody;
+}
+
+function readJsonObject(): array
+{
+    $contentType = strtolower(trim(explode(
+        ';',
+        $_SERVER['CONTENT_TYPE'] ?? ''
+    )[0]));
+
+    if ($contentType !== 'application/json') {
+        respond([
+            'success' => false,
+            'message' => 'Se requiere contenido JSON.',
+        ], 415);
+    }
+
+    $rawBody = readRequestBody();
+
     // Validar estructura JSON
 
     try {
-
         $body = json_decode(
             $rawBody,
             false,
@@ -171,8 +127,7 @@ try {
             JSON_THROW_ON_ERROR
         );
 
-    } catch (JsonException $exception) {
-
+    } catch (JsonException) {
         respond([
             'success' => false,
             'message' => 'JSON inválido.',
@@ -180,26 +135,129 @@ try {
     }
 
     if (!$body instanceof stdClass) {
-
         respond([
             'success' => false,
             'message' => 'El cuerpo debe ser un objeto JSON.',
         ], 400);
     }
 
-    // Conectar únicamente después de validar la solicitud HTTP
+    return get_object_vars($body);
+}
 
-    $controller = buildController();
+function parseContactId(mixed $rawId): int
+{
+    $id = is_string($rawId) && preg_match('/\A[1-9][0-9]{0,9}\z/', $rawId) === 1
+        ? (int) $rawId
+        : 0;
 
-    $contact = $controller->create(
-        get_object_vars($body)
-    );
+    if ($id < 1 || $id > 4294967295) {
+        throw new ValidationException([
+            'id' => 'El ID debe ser un entero positivo válido.',
+        ]);
+    }
+
+    return $id;
+}
+
+try {
+    $method = $_SERVER['REQUEST_METHOD'] ?? '';
+    $isItem = array_key_exists('id', $_GET);
+    $allowedMethods = $isItem ? ['GET', 'PUT', 'DELETE'] : ['GET', 'POST'];
+
+    if (!in_array($method, $allowedMethods, true)) {
+        header('Allow: ' . implode(', ', $allowedMethods));
+
+        respond([
+            'success' => false,
+            'message' => 'Método no permitido.',
+        ], 405);
+    }
+
+    if ($isItem) {
+        if ($method !== 'GET' && getenv('CONTACT_MANAGEMENT_ENABLED') !== 'true') {
+            respond([
+                'success' => false,
+                'message' => 'La gestión de contactos está deshabilitada.',
+            ], 403);
+        }
+
+        $id = parseContactId($_GET['id']);
+
+        if ($method === 'GET') {
+            respond([
+                'success' => true,
+                'data' => buildController()->show($id),
+            ]);
+        }
+
+        if ($method === 'DELETE') {
+            if (readRequestBody() !== '') {
+                respond([
+                    'success' => false,
+                    'message' => 'La eliminación no admite un cuerpo de solicitud.',
+                ], 400);
+            }
+
+            buildController()->delete($id);
+
+            respond([
+                'success' => true,
+                'message' => 'Contacto eliminado correctamente.',
+                'data' => ['id' => $id],
+            ]);
+        }
+
+        $data = readJsonObject();
+
+        respond([
+            'success' => true,
+            'message' => 'Contacto actualizado correctamente.',
+            'data' => buildController()->update($id, $data),
+        ]);
+    }
+
+    if ($method === 'GET') {
+        $rawPage = $_GET['page'] ?? '1';
+        $page = is_string($rawPage)
+            ? filter_var($rawPage, FILTER_VALIDATE_INT, [
+                'options' => ['min_range' => 1],
+            ])
+            : false;
+
+        if ($page === false) {
+            throw new ValidationException([
+                'page' => 'La página debe ser un entero positivo.',
+            ]);
+        }
+
+        $search = $_GET['search'] ?? '';
+
+        if (!is_string($search)) {
+            throw new ValidationException([
+                'search' => 'El criterio de búsqueda debe ser texto.',
+            ]);
+        }
+
+        respond([
+            'success' => true,
+            'data' => buildController()->index($page, $search),
+        ]);
+    }
+
+    $data = readJsonObject();
 
     respond([
         'success' => true,
         'message' => 'Contacto registrado correctamente.',
-        'data' => $contact,
+        'data' => buildController()->create($data),
     ], 201);
+
+} catch (ContactNotFoundException $exception) {
+
+    respond([
+        'success' => false,
+        'message' => $exception->getMessage(),
+    ], 404);
 
 } catch (ValidationException $exception) {
 

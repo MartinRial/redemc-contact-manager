@@ -7,18 +7,30 @@ namespace App\Infrastructure\Persistence;
 use App\Domain\Contact;
 use App\Domain\ContactRepositoryInterface;
 use App\Domain\DuplicateContactException;
+use Closure;
 use DateTimeImmutable;
 use DateTimeZone;
 use PDO;
 use PDOException;
 use PDOStatement;
 use RuntimeException;
+use Throwable;
 
 final class MySqlContactRepository implements ContactRepositoryInterface
 {
+    /** @param PDO|Closure(): PDO $pdo */
     public function __construct(
-        private readonly PDO $pdo
+        private PDO|Closure $pdo
     ) {
+    }
+
+    private function connection(): PDO
+    {
+        if ($this->pdo instanceof Closure) {
+            $this->pdo = ($this->pdo)();
+        }
+
+        return $this->pdo;
     }
 
     public function create(
@@ -29,14 +41,88 @@ final class MySqlContactRepository implements ContactRepositoryInterface
         $sql = 'INSERT INTO contacts (name, email, phone)
                 VALUES (:name, :email, :phone)';
 
-        $statement = $this->pdo->prepare($sql);
+        $this->executeContactWrite($sql, [
+            'name' => $name,
+            'email' => $email,
+            'phone' => $phone,
+        ]);
+
+        $id = (int) $this->connection()->lastInsertId();
+
+        return $this->findById($id) ?? throw new RuntimeException(
+            'No se pudo recuperar el contacto registrado.'
+        );
+    }
+
+    public function findById(int $id): ?Contact
+    {
+        return $this->selectById($id);
+    }
+
+    public function update(
+        int $id,
+        string $name,
+        string $email,
+        ?string $phone
+    ): ?Contact {
+        $pdo = $this->connection();
+        $ownsTransaction = !$pdo->inTransaction();
+        if ($ownsTransaction) {
+            $pdo->beginTransaction();
+        }
 
         try {
-            $statement->execute([
-                'name' => $name,
-                'email' => $email,
-                'phone' => $phone,
-            ]);
+            $contact = $this->selectById($id, lock: true);
+
+            if ($contact !== null) {
+                $this->executeContactWrite(
+                    'UPDATE contacts
+                     SET name = :name, email = :email, phone = :phone
+                     WHERE id = :id',
+                    [
+                        'id' => $id,
+                        'name' => $name,
+                        'email' => $email,
+                        'phone' => $phone,
+                    ]
+                );
+
+                $contact = new Contact(
+                    $id,
+                    $name,
+                    $email,
+                    $phone,
+                    $contact->createdAt
+                );
+            }
+
+            if ($ownsTransaction) {
+                $pdo->commit();
+            }
+
+            return $contact;
+        } catch (Throwable $exception) {
+            if ($ownsTransaction && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+
+            throw $exception;
+        }
+    }
+
+    public function delete(int $id): bool
+    {
+        $statement = $this->connection()->prepare('DELETE FROM contacts WHERE id = :id');
+        $statement->execute(['id' => $id]);
+
+        return $statement->rowCount() === 1;
+    }
+
+    private function executeContactWrite(string $sql, array $parameters): void
+    {
+        $statement = $this->connection()->prepare($sql);
+        try {
+            $statement->execute($parameters);
         } catch (PDOException $exception) {
             if ((int) ($exception->errorInfo[1] ?? 0) === 1062) {
                 throw new DuplicateContactException(
@@ -46,32 +132,36 @@ final class MySqlContactRepository implements ContactRepositoryInterface
 
             throw $exception;
         }
-
-        $id = (int) $this->pdo->lastInsertId();
-
-        return $this->findById($id);
     }
 
-    public function existsByEmail(string $email): bool
+    public function existsByEmail(string $email, ?int $excludeId = null): bool
     {
-        $sql = 'SELECT 1 FROM contacts
-                WHERE email = :email
-                LIMIT 1';
-
-        $statement = $this->pdo->prepare($sql);
-        $statement->execute(['email' => $email]);
-
-        return $statement->fetchColumn() !== false;
+        return $this->existsMatching(
+            'SELECT 1 FROM contacts WHERE email = :value',
+            $email,
+            $excludeId
+        );
     }
 
-    public function existsByPhone(string $phone): bool
+    public function existsByPhone(string $phone, ?int $excludeId = null): bool
     {
-        $sql = 'SELECT 1 FROM contacts
-                WHERE phone = :phone
-                LIMIT 1';
+        return $this->existsMatching(
+            'SELECT 1 FROM contacts WHERE phone = :value',
+            $phone,
+            $excludeId
+        );
+    }
 
-        $statement = $this->pdo->prepare($sql);
-        $statement->execute(['phone' => $phone]);
+    private function existsMatching(string $sql, string $value, ?int $excludeId): bool
+    {
+        $parameters = ['value' => $value];
+        if ($excludeId !== null) {
+            $sql .= ' AND id <> :exclude_id';
+            $parameters['exclude_id'] = $excludeId;
+        }
+
+        $statement = $this->connection()->prepare($sql . ' LIMIT 1');
+        $statement->execute($parameters);
 
         return $statement->fetchColumn() !== false;
     }
@@ -97,7 +187,7 @@ final class MySqlContactRepository implements ContactRepositoryInterface
         $sql .= ' ORDER BY created_at DESC, id DESC
                   LIMIT :limit OFFSET :offset';
 
-        $statement = $this->pdo->prepare($sql);
+        $statement = $this->connection()->prepare($sql);
 
         if ($search !== '') {
             $this->bindSearch($statement, $search);
@@ -128,7 +218,7 @@ final class MySqlContactRepository implements ContactRepositoryInterface
             )";
         }
 
-        $statement = $this->pdo->prepare($sql);
+        $statement = $this->connection()->prepare($sql);
 
         if ($search !== '') {
             $this->bindSearch($statement, $search);
@@ -164,24 +254,22 @@ final class MySqlContactRepository implements ContactRepositoryInterface
         );
     }
 
-    private function findById(int $id): Contact
+    private function selectById(int $id, bool $lock = false): ?Contact
     {
         $sql = 'SELECT id, name, email, phone, created_at
                 FROM contacts
                 WHERE id = :id';
 
-        $statement = $this->pdo->prepare($sql);
+        if ($lock) {
+            $sql .= ' FOR UPDATE';
+        }
+
+        $statement = $this->connection()->prepare($sql);
         $statement->execute(['id' => $id]);
 
         $row = $statement->fetch();
 
-        if ($row === false) {
-            throw new RuntimeException(
-                'No se pudo recuperar el contacto registrado.'
-            );
-        }
-
-        return $this->hydrate($row);
+        return $row === false ? null : $this->hydrate($row);
     }
 
     private function hydrate(array $row): Contact
