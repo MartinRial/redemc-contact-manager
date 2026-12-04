@@ -14,6 +14,7 @@ services:
       DB_NAME: ${DB_NAME:?DB_NAME is required}
       DB_USER: ${DB_USER:?DB_USER is required}
       DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      CONTACT_MANAGEMENT_ENABLED: "${CONTACT_MANAGEMENT_ENABLED:-false}"
     depends_on:
       db:
         condition: service_healthy

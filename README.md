@@ -3,6 +3,9 @@
 
 Aplicación web de gestión de contactos desarrollada como parte de una prueba técnica de selección laboral para RedEMC.
 
+[Abrir la demostración pública en Railway](https://redemc-contact-manager-production-145ee654.up.railway.app/).
+Usá únicamente datos ficticios. La demo y la rama de trabajo local pueden corresponder a versiones distintas.
+
 Permite registrar, consultar y buscar contactos de manera dinámica, sin recargar la página, mediante una interfaz responsive y una API desarrollada en PHP.
 
 ## Funcionalidades
@@ -16,6 +19,7 @@ Permite registrar, consultar y buscar contactos de manera dinámica, sin recarga
 - Manejo de errores de conexión y tiempos de espera.
 - Recuperación ante fallos de sincronización del listado.
 - Interfaz responsive y accesible.
+- Edición y eliminación de contactos habilitables en el entorno local.
 
 ## Tecnologías utilizadas
 
@@ -75,6 +79,8 @@ La implementación aplica principios de separación de responsabilidades, invers
     │   ├── Http/
     │   └── Infrastructure/
     ├── tests/
+    │   ├── Frontend/
+    │   ├── Http/
     │   ├── Integration/
     │   └── Unit/
     ├── .env.example
@@ -124,6 +130,16 @@ http://localhost:8088/
 
 El esquema de la base de datos se inicializa automáticamente al crear un volumen MySQL vacío.
 
+### Probar edición y eliminación en local
+
+En el `.env` local, usar `CONTACT_MANAGEMENT_ENABLED=true` y ejecutar `docker compose up -d app` para aplicar el cambio. Usar una base de pruebas y contactos ficticios, ya que la eliminación es permanente.
+
+1. Abrir la aplicación y registrar un contacto ficticio.
+2. Pulsar **Editar**, cambiar el nombre o el correo y guardar. Buscar el valor nuevo y recargar la página para comprobar que se guardó.
+3. Pulsar **Eliminar**, cancelar una vez y comprobar que el contacto sigue visible. Volver a abrir el diálogo y confirmar la eliminación.
+4. Con nueve contactos, eliminar el único contacto de la segunda página y verificar que el listado vuelve a la primera manteniendo el filtro activo.
+5. Volver a `CONTACT_MANAGEMENT_ENABLED=false`, ejecutar `docker compose up -d app` y recargar. El listado y el alta siguen disponibles y desaparecen las acciones de gestión.
+
 ### Detener los servicios
 
     docker compose down
@@ -136,14 +152,21 @@ Endpoint principal:
 
     /api/contacts/
 
-| Método | Descripción |
-|---|---|
-| GET | Consultar contactos |
-| POST | Registrar un contacto |
+| Método y recurso | Código de éxito | Contenido de `data` |
+|---|---:|---|
+| `GET /api/contacts/` | 200 | Listado y metadatos de paginación |
+| `POST /api/contacts/` | 201 | Contacto registrado |
+| `GET /api/contacts/?id=N` | 200 | Contacto consultado |
+| `PUT /api/contacts/?id=N` | 200 | Contacto editado |
+| `DELETE /api/contacts/?id=N` | 200 | Objeto con el ID eliminado |
+
+Las respuestas JSON incluyen `success`. Las exitosas incluyen `data`, con `message` adicional en las escrituras. Los errores incluyen `message` y pueden identificar campos en `errors`. Un contacto contiene `id`, `name`, `email`, `phone` y `createdAt`.
 
 ### Consultar contactos
 
     GET /api/contacts/?page=1
+
+El listado devuelve `contacts`, `page`, `pageSize`, `total` y `totalPages`. Cada página contiene hasta ocho contactos, ordenados por fecha de alta e ID descendentes.
 
 ### Buscar contactos
 
@@ -160,13 +183,23 @@ Endpoint principal:
         "phone": ""
     }
 
+### Editar o eliminar un contacto
+
+`PUT` recibe un objeto `application/json` con el mismo formato que el alta y devuelve el contacto editado. El nombre y el correo son obligatorios. Un teléfono omitido, vacío o `null` quita el teléfono. El ID y la fecha de alta se conservan, incluso al guardar sin cambios.
+
+`DELETE` se envía sin cuerpo y devuelve `200` con el ID en `data.id`. Si el contacto ya se eliminó, una segunda solicitud devuelve `404`.
+
+La consulta por ID sigue disponible con la gestión deshabilitada.
+
 ### Códigos de respuesta
 
 | Código | Descripción |
 |---|---|
-| 200 | Consulta exitosa |
+| 200 | Consulta, edición o eliminación exitosa |
 | 201 | Contacto registrado |
 | 400 | Solicitud incorrecta |
+| 403 | Edición y eliminación deshabilitadas |
+| 404 | Contacto inexistente |
 | 405 | Método no permitido |
 | 409 | Contacto duplicado |
 | 413 | Solicitud demasiado grande |
@@ -183,12 +216,14 @@ Se implementaron las siguientes medidas:
 - Restricciones UNIQUE en MySQL.
 - Renderizado de contenido dinámico mediante operaciones de texto.
 - Credenciales mediante variables de entorno.
-- Límite de 8192 bytes para el cuerpo de las solicitudes POST.
+- Límite de 8192 bytes para el cuerpo JSON de las solicitudes POST y PUT.
 - Validación temprana de solicitudes HTTP.
 - Ocultación de errores internos en producción.
 - Desactivación de la exposición de la versión de PHP.
 - Cabeceras Content-Type, X-Content-Type-Options y Cache-Control.
 - Base de datos local sin puerto publicado.
+
+Solo el valor exacto `true` en `CONTACT_MANAGEMENT_ENABLED` habilita `PUT` y `DELETE`. Con la variable ausente, en `false` o con otro valor, la API responde `403` a las operaciones de gestión. GET y POST siguen disponibles. La variable controla la disponibilidad de la función para toda la instancia. Mantenerla en `false` en el servicio público, donde el acceso es anónimo.
 
 ## Robustez y experiencia de usuario
 
@@ -199,64 +234,90 @@ Si un contacto se registra correctamente, pero falla la actualización posterior
 También se implementaron:
 
 - Timeout de 10 segundos para consultas GET.
-- Timeout de 15 segundos para solicitudes POST.
-- Prevención de envíos simultáneos desde el formulario.
+- Timeout de 15 segundos para solicitudes POST, PUT y DELETE.
+- Prevención de escrituras simultáneas desde la interfaz.
 - Debounce de 350 milisegundos en el buscador.
 - Cancelación de consultas anteriores.
 - Conservación de los datos ante resultados de registro inciertos.
 
+La edición y la eliminación conservan el filtro activo. Si falla la consulta después de una operación confirmada, el listado conserva el cambio y ofrece un reintento de lectura. Si se pierde la confirmación de una edición o eliminación, se puede verificar el estado del contacto por ID. La interfaz conserva el borrador mientras el resultado sea incierto y deja cualquier reenvío a decisión del usuario.
+
 ## Pruebas
 
-El proyecto incluye pruebas unitarias y de integración para verificar:
+### Ejecutar las siete suites PHP
 
-- Validaciones de contactos.
-- Persistencia mediante MySQL.
-- Registro y unicidad.
-- Búsqueda.
-- Paginación.
+Ejecutá estos comandos en PowerShell desde la raíz del proyecto. Crean un proyecto Compose con nombre único y un volumen MySQL vacío. Las instancias con la gestión habilitada y deshabilitada comparten esa base descartable. Una tercera instancia apunta a sí misma, donde MySQL no está disponible, y comprueba las validaciones independientes de la base. Los servicios quedan en la red interna de Docker.
 
-Durante la segunda auditoría técnica se obtuvieron los siguientes resultados:
+```powershell
+$qaProject = 'redemc-qa-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
+$qaEnv = Join-Path ([System.IO.Path]::GetTempPath()) "$qaProject.env"
+$qaOn = "${qaProject}-on"
+$qaOff = "${qaProject}-off"
+$qaNoDb = "${qaProject}-sin-db"
 
-| Comprobaciones | Resultado |
-|---|---:|
-| Tests PHP exitosos | 60/60 |
-| Comprobaciones totales | 118 |
-| Comprobaciones exitosas | 113 |
-| Comprobaciones fallidas | 5 |
+@'
+DB_NAME=redemc_qa
+DB_USER=redemc_qa
+DB_PASSWORD=local_qa_app_only
+DB_ROOT_PASSWORD=local_qa_root_only
+'@ | Set-Content -LiteralPath $qaEnv -Encoding ascii
 
-La auditoría incluyó pruebas HTTP, concurrencia, persistencia, comportamiento ante fallos de red y pruebas de interfaz en Chrome y Edge.
+docker compose -p $qaProject --env-file $qaEnv up -d --wait db
+docker compose -p $qaProject --env-file $qaEnv build app
+docker compose -p $qaProject --env-file $qaEnv run -d --no-deps --name $qaOn -e CONTACT_MANAGEMENT_ENABLED=true app
+docker compose -p $qaProject --env-file $qaEnv run -d --no-deps --name $qaOff -e CONTACT_MANAGEMENT_ENABLED=false app
+docker compose -p $qaProject --env-file $qaEnv run -d --no-deps --name $qaNoDb -e DB_HOST=127.0.0.1 -e CONTACT_MANAGEMENT_ENABLED=true app
+docker cp tests "${qaOn}:/tmp/redemc-tests"
 
-Las pruebas de integración deben ejecutarse sobre una base de datos de prueba aislada.
+docker exec $qaOn php /tmp/redemc-tests/Unit/ContactValidatorTest.php
+docker exec $qaOn php /tmp/redemc-tests/Integration/ContactManagementTest.php
+docker exec $qaOn php /tmp/redemc-tests/Integration/ContactSearchTest.php
+docker exec $qaOn php /tmp/redemc-tests/Integration/CreateContactTest.php
+docker exec $qaOn php /tmp/redemc-tests/Integration/ListContactsTest.php
+docker exec $qaOn php /tmp/redemc-tests/Integration/MySqlContactRepositoryTest.php
+docker exec $qaOn php /tmp/redemc-tests/Http/ContactManagementTest.php "http://$qaOn" "http://$qaOff" "http://$qaNoDb"
+```
 
-## Despliegue
+Cada comprobación aprobada imprime `PASS`. Cada suite debe terminar con código de salida 0. Ejecutalas en orden sobre la base nueva. La suite HTTP crea contactos ficticios y los retira al terminar. Su tercera URL es opcional y permite incluir los casos de MySQL no disponible.
 
-Plataforma prevista: Railway.
+Al finalizar, eliminá solo los contenedores y el volumen de ese proyecto de pruebas.
 
-La estrategia de despliegue contempla dos servicios independientes:
+```powershell
+docker rm -f $qaOn $qaOff $qaNoDb
+docker compose -p $qaProject --env-file $qaEnv down --volumes
+Remove-Item -LiteralPath $qaEnv
+```
 
-- Aplicación PHP y Apache construida mediante Dockerfile.
-- Base de datos MySQL con almacenamiento persistente.
+Las pruebas de interfaz están en [`tests/Frontend/`](tests/Frontend/). Las instrucciones al inicio de cada archivo indican cómo ejecutarlo desde la consola del navegador en una instancia local. Para los escenarios de edición, usá una instancia de prueba con la gestión habilitada.
 
-La aplicación se conectará a MySQL mediante variables de entorno y comunicación privada entre servicios.
+## Configuración de Railway
 
-El esquema database/schema.sql deberá inicializarse en la base de datos de destino.
+La demo pública se enlaza al inicio. Su versión se identifica mediante el commit que figura en el historial de despliegues de Railway. Esta configuración describe los servicios, variables y pasos que requiere el repositorio.
 
-La URL pública y los pasos definitivos de despliegue se incorporarán después de verificar el funcionamiento en Railway.
+1. Configurá el repositorio GitHub como origen del servicio web y usá el [Dockerfile](Dockerfile) de la raíz. La imagen instala PDO MySQL, sirve `public/` con Apache y escucha en el puerto `80`. Asociá el dominio público al puerto `80` del servicio web. [Dockerfiles en Railway](https://docs.railway.com/builds/dockerfiles) · [Dominios y puertos](https://docs.railway.com/networking/domains/working-with-domains)
+2. Usá un servicio MySQL con almacenamiento persistente dentro del mismo proyecto y entorno, accesible por red privada. Asigná en el servicio web las variables de la tabla. Usá referencias al servicio MySQL para que Railway resuelva los valores sin publicarlos. [MySQL en Railway](https://docs.railway.com/databases/mysql) · [Red privada de Railway](https://docs.railway.com/networking/private-networking)
+3. Inicializá la base de destino con [`database/schema.sql`](database/schema.sql) desde un cliente MySQL autorizado. El montaje automático de ese archivo en [`compose.yaml`](compose.yaml) corresponde al primer inicio del volumen local. La inicialización en Railway se realiza por separado.
+4. Conservá `CONTACT_MANAGEMENT_ENABLED=false` en el servicio público. Para verificar una entrega, contrastá el commit del despliegue con el código presentado y probá el alta y el listado con un contacto ficticio.
 
-## Limitaciones y mejoras futuras
+| Variable del servicio web | Valor o referencia |
+|---|---|
+| `DB_HOST` | `MYSQLHOST` del servicio MySQL, mediante su host privado |
+| `DB_PORT` | `MYSQLPORT` del servicio MySQL |
+| `DB_NAME` | `MYSQLDATABASE` |
+| `DB_USER` | `MYSQLUSER` |
+| `DB_PASSWORD` | `MYSQLPASSWORD` |
+| `CONTACT_MANAGEMENT_ENABLED` | `false` |
 
-Por tratarse de una aplicación de demostración, no se implementó autenticación ni limitación de frecuencia de solicitudes.
+Por ejemplo, si el servicio se llama `MySQL`, una referencia privada es `${{MySQL.MYSQLHOST}}`. Usá el nombre real del servicio en las referencias.
 
-Se recomienda utilizar exclusivamente datos ficticios.
+## Limitaciones de la demo
 
-Como posibles mejoras futuras se consideran:
-
-- Rate limiting.
-- Mayor cobertura automatizada de pruebas de interfaz.
-- Mejoras adicionales de accesibilidad.
-- Automatización de pruebas mediante CI/CD.
-- Reconciliación directa del listado ante resultados de registro inciertos.
+- Alta y consulta son públicas. La aplicación carece de autenticación y limitación de frecuencia. Usá datos ficticios y conservá la gestión apagada en entornos públicos.
+- Las eliminaciones son definitivas. Entre ediciones simultáneas de un mismo contacto prevalece la última que se guarda.
+- Si se pierde la respuesta de un alta, la interfaz conserva el formulario. Consultá el listado antes de decidir si repetís la operación.
+- Las versiones de Bootstrap, Bootstrap Icons y jQuery se cargan desde CDN. La interfaz depende de que esos recursos estén disponibles.
+- La cobertura de navegador de la auditoría local incluye Chrome y Edge, ambos basados en Chromium.
 
 ## Uso de inteligencia artificial
 
-El proceso de utilización de herramientas de inteligencia artificial, las decisiones técnicas y los aprendizajes obtenidos se documentan en PROCESO_IA.md.
+El proceso de utilización de herramientas de inteligencia artificial, las decisiones técnicas y los aprendizajes obtenidos se documentan en [PROCESO_IA.md](PROCESO_IA.md).

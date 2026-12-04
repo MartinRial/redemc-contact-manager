@@ -10,6 +10,7 @@
     --muted-color: #64748b;
 
     --border-color: #dbe2ea;
+    --control-border-color: #7f8ea1;
     --danger-color: #dc3545;
 
     --radius-sm: 8px;
@@ -160,6 +161,18 @@ h2 {
     margin: 0;
 }
 
+.form-clear-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    align-self: flex-start;
+    flex-shrink: 0;
+    margin-inline-start: auto;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+}
+
 .section-icon {
     display: inline-flex;
     align-items: center;
@@ -206,7 +219,7 @@ h2 {
 .form-control {
     min-height: 44px;
 
-    border-color: var(--border-color);
+    border-color: var(--control-border-color);
     border-radius: var(--radius-sm);
 
     color: var(--text-color);
@@ -218,7 +231,7 @@ h2 {
 }
 
 .form-control::placeholder {
-    color: #718096;
+    color: #5f6e83;
     opacity: 1;
 }
 
@@ -238,7 +251,7 @@ h2 {
     color: var(--muted-color);
     background-color: #f8fafc;
 
-    border-color: var(--border-color);
+    border-color: var(--control-border-color);
     border-radius: var(--radius-sm);
 
     font-size: 1rem;
@@ -290,6 +303,32 @@ h2 {
 
 .form-control[readonly] {
     background-color: #f1f5f9;
+}
+
+.email-domain-suggestions {
+    max-block-size: min(13rem, 35vh);
+    overflow-y: auto;
+    margin: 4px 0 0;
+    padding: 4px;
+    list-style: none;
+    background-color: var(--surface-color);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--panel-shadow);
+    font-size: 0.875rem;
+}
+
+.email-domain-suggestions [role="option"] {
+    padding: 6px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.email-domain-suggestions [role="option"]:hover,
+.email-domain-suggestions [aria-selected="true"] {
+    color: var(--primary-color);
+    background-color: var(--primary-light);
+    box-shadow: inset 2px 0 var(--primary-color);
 }
 
 /* Botones */
@@ -469,6 +508,25 @@ h2 {
     color: var(--muted-color);
 }
 
+.contact-actions {
+    display: flex;
+    flex-shrink: 0;
+    gap: 6px;
+}
+
+.contact-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+}
+
+.contact-delete-description {
+    overflow-wrap: anywhere;
+}
+
 /* Estado vacío */
 
 .empty-state {
@@ -621,6 +679,18 @@ h2 {
     .contact-avatar {
         width: 38px;
         height: 38px;
+    }
+
+    .contact-item-managed {
+        flex-wrap: wrap;
+    }
+
+    .contact-item-managed .contact-details {
+        flex-basis: calc(100% - 48px);
+    }
+
+    .contact-actions {
+        margin-inline-start: 48px;
     }
 
     .pagination-container {
